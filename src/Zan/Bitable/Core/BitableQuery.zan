@@ -302,7 +302,7 @@ public static class BitableQuery {
         bool isErr = cd != null && cd.err != null && cd.err != "";
         if ((f.kind == FieldKind.Formula || f.kind == FieldKind.Rollup)
             && rule.op != FilterOp.Contains && rule.op != FilterOp.NotContains) {
-            if (!empty && !isErr && hasTargetNum && (cd.resultKind == 1 || (cd.resultKind == 0 && cd.text == ""))) {
+            if (!empty && !isErr && cd != null && hasTargetNum && (cd.resultKind == 1 || (cd.resultKind == 0 && cd.text == ""))) {
                 double lv = cd.number;
                 if (rule.op == FilterOp.Equals) { return lv == targetNum; }
                 if (rule.op == FilterOp.NotEquals) { return lv != targetNum; }

@@ -19,7 +19,7 @@ public static class BitableXlsxBridge {
             Sheet sheet = null;
             if (ti == 0) {
                 sheet = wb.SheetAt(0);
-                wb.RenameSheet(sheet.id, sname);
+                if (sheet != null) { wb.RenameSheet(sheet.id, sname); }
             } else {
                 sheet = wb.AddSheet(sname);
             }
