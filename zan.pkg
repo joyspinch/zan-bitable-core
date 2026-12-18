@@ -5,9 +5,10 @@ description = "Headless multidimensional table (Bitable) engine for Zan: typed s
 author = "Zan Team"
 license = "MIT"
 catalog = "Zan.Bitable.Core"
+capabilities = ["File", "Native", "Net", "Process"]
 
 [dependencies]
-Zan.Json = "^1.0.0"
-Zan.Net = "^1.0.0"
-Zan.Office.Core = "^1.0.0"
-Zan.Xlsx = "^1.0.0"
+Zan.Json = { version = "^1.0.0", source = "github:joyspinch/zan-json#main" }
+Zan.Net = { version = "^1.0.0", source = "github:joyspinch/zan-net#main" }
+Zan.Office.Core = { version = "^1.0.0", source = "github:joyspinch/zan-office-core#main" }
+Zan.Xlsx = { version = "^1.0.0", source = "github:joyspinch/zan-xlsx#main" }
