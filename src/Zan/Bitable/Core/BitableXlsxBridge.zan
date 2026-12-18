@@ -565,15 +565,15 @@ public static class BitableXlsxBridge {
             }
             File.Move(tmpPath, path);
             if (movedExisting && File.Exists(bakPath)) {
-                try { File.Delete(bakPath); } catch (Exception ex3) { }
+                try { File.Delete(bakPath); } catch (Exception ex3) { /* best-effort: ignore temp/backup cleanup failure */ }
             }
             return true;
         } catch (Exception ex) {
             try {
                 if (File.Exists(tmpPath)) { File.Delete(tmpPath); }
-            } catch (Exception ex2) { }
+            } catch (Exception ex2) { /* best-effort: ignore temp/backup cleanup failure */ }
             if (movedExisting && !File.Exists(path) && File.Exists(bakPath)) {
-                try { File.Move(bakPath, path); } catch (Exception ex4) { }
+                try { File.Move(bakPath, path); } catch (Exception ex4) { /* best-effort: ignore temp/backup cleanup failure */ }
             }
             error = ex.Message;
             return false;
@@ -704,16 +704,17 @@ public static class BitableXlsxBridge {
             }
             File.Move(tmpPath, path);
             if (movedToBak && File.Exists(bakPath)) {
-                try { File.Delete(bakPath); } catch (Exception) {}
+                try { File.Delete(bakPath); } catch (Exception) { /* best-effort: ignore temp/backup cleanup failure */ }
             }
             return true;
         } catch (Exception ex) {
             if (movedToBak && !File.Exists(path) && File.Exists(bakPath)) {
-                try { File.Move(bakPath, path); } catch (Exception) {}
+                try { File.Move(bakPath, path); } catch (Exception) { /* best-effort: ignore backup restore failure */ }
             }
             try {
                 if (File.Exists(tmpPath)) { File.Delete(tmpPath); }
             } catch (Exception ex2) {
+                // best-effort: ignore temp/backup cleanup failure
             }
             error = ex.Message;
             return false;
