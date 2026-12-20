@@ -618,11 +618,18 @@ public static class BitableXlsxBridge {
 
     public static BitableBase ImportXlsxFile(string path, out string error) {
         error = "";
-        if (path == null || !File.Exists(path)) {
+        if (path == null || path == "" || !File.Exists(path)) {
             error = "xlsx 文件不存在";
             return null;
         }
         try {
+            if (File.zan_embed_has(path) == 0) {
+                long sz = File.GetSize64(path);
+                if (sz < 0L || sz > 67108864L) {
+                    error = "xlsx 文件体积超过上限（64 MB）";
+                    return null;
+                }
+            }
             XlsxReader rd = new XlsxReader();
             Workbook wb = rd.Load(File.ReadAllBytes(path));
             if (wb == null) {
