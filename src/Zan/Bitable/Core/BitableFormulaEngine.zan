@@ -511,18 +511,18 @@ public class BfCompiler {
             while (this.pos < this.src.Length) {
                 int cur = this.src[this.pos] & 255;
                 if (cur == 92 && this.pos + 1 < this.src.Length) {
-                    if (this.pos > segStart) { sb.Append(this.src.Substring(segStart, this.pos - segStart)); }
+                    if (this.pos > segStart) { sb.Append(this.src, segStart, this.pos - segStart); }
                     this.pos = this.pos + 1;
                     int esc = this.src[this.pos] & 255;
                     if (esc == 110) { sb.Append("\n"); }
                     else if (esc == 116) { sb.Append("\t"); }
-                    else { sb.Append(this.src.Substring(this.pos, 1)); }
+                    else { sb.Append(this.src, this.pos, 1); }
                     this.pos = this.pos + 1;
                     segStart = this.pos;
                     continue;
                 }
                 if (cur == quote) {
-                    if (this.pos > segStart) { sb.Append(this.src.Substring(segStart, this.pos - segStart)); }
+                    if (this.pos > segStart) { sb.Append(this.src, segStart, this.pos - segStart); }
                     this.pos = this.pos + 1;
                     return BfExpr.Lit(BfVal.Str(sb.ToString()));
                 }
