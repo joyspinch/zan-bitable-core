@@ -222,7 +222,7 @@ public static class BitableXlsxBridge {
             List<int> colSet = new List<int>();
             HashSet<int> seenCols = new HashSet<int>();
             if (sheet.rows != null) {
-                foreach (int rKey in sheet.rows.Keys) {
+                foreach (int rKey in sheet.rows) {
                     if (rKey < 0) { continue; }
                     Row rw = sheet.GetRow(rKey);
                     if (rw == null) { continue; }
