@@ -25,22 +25,22 @@ public class BitableComment {
         return new BitableComment(this.id, this.author, this.body, this.createdAtMs);
     }
 
-    public JsonValue ToJsonValue() {
-        JsonValue jo = JsonValue.NewObject();
-        jo.PutStr("id", this.id);
-        jo.PutStr("author", this.author);
-        jo.PutStr("body", this.body);
-        jo.PutInt("createdAtMs", this.createdAtMs);
-        return jo;
+    public void WriteJson(JsonWriter w) {
+        w.Obj()
+            .Set("id", this.id)
+            .Set("author", this.author)
+            .Set("body", this.body)
+            .Set("createdAtMs", this.createdAtMs)
+            .EndObj();
     }
 
-    public static BitableComment FromJsonValue(JsonValue jo) {
-        if (jo == null || !jo.IsObject()) { return null; }
+    public static BitableComment FromDoc(JsonDoc doc, int slot) {
+        if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         return new BitableComment(
-            jo.Str("id", ""),
-            jo.Str("author", "当前用户"),
-            jo.Str("body", ""),
-            jo.Long("createdAtMs", 0L)
+            doc.Str(slot, "id", ""),
+            doc.Str(slot, "author", "当前用户"),
+            doc.Str(slot, "body", ""),
+            doc.Long(slot, "createdAtMs", 0L)
         );
     }
 }
@@ -75,28 +75,28 @@ public class BitableChangeLogEntry {
         );
     }
 
-    public JsonValue ToJsonValue() {
-        JsonValue jo = JsonValue.NewObject();
-        jo.PutStr("id", this.id);
-        jo.PutStr("fieldId", this.fieldId);
-        jo.PutStr("fieldName", this.fieldName);
-        jo.PutStr("oldValue", this.oldValue);
-        jo.PutStr("newValue", this.newValue);
-        jo.PutStr("actor", this.actor);
-        jo.PutInt("timestampMs", this.timestampMs);
-        return jo;
+    public void WriteJson(JsonWriter w) {
+        w.Obj()
+            .Set("id", this.id)
+            .Set("fieldId", this.fieldId)
+            .Set("fieldName", this.fieldName)
+            .Set("oldValue", this.oldValue)
+            .Set("newValue", this.newValue)
+            .Set("actor", this.actor)
+            .Set("timestampMs", this.timestampMs)
+            .EndObj();
     }
 
-    public static BitableChangeLogEntry FromJsonValue(JsonValue jo) {
-        if (jo == null || !jo.IsObject()) { return null; }
+    public static BitableChangeLogEntry FromDoc(JsonDoc doc, int slot) {
+        if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         return new BitableChangeLogEntry(
-            jo.Str("id", ""),
-            jo.Str("fieldId", ""),
-            jo.Str("fieldName", ""),
-            jo.Str("oldValue", ""),
-            jo.Str("newValue", ""),
-            jo.Str("actor", "用户"),
-            jo.Long("timestampMs", 0L)
+            doc.Str(slot, "id", ""),
+            doc.Str(slot, "fieldId", ""),
+            doc.Str(slot, "fieldName", ""),
+            doc.Str(slot, "oldValue", ""),
+            doc.Str(slot, "newValue", ""),
+            doc.Str(slot, "actor", "用户"),
+            doc.Long(slot, "timestampMs", 0L)
         );
     }
 }
@@ -201,62 +201,62 @@ public class AutomationRule {
         return "更新单元格值";
     }
 
-    public JsonValue ToJsonValue() {
-        JsonValue jo = JsonValue.NewObject();
-        jo.PutStr("id", this.id);
-        jo.PutStr("name", this.name);
-        jo.PutBool("enabled", this.enabled);
-        jo.PutStr("tableId", this.tableId);
-        jo.PutInt("triggerKind", (long)((int)this.triggerKind));
-        jo.PutStr("watchFieldId", this.watchFieldId);
-        jo.PutStr("condFieldId", this.condFieldId);
-        jo.PutInt("condOp", (long)((int)this.condOp));
-        jo.PutStr("condValue", this.condValue);
-        jo.PutInt("actionKind", (long)((int)this.actionKind));
-        jo.PutStr("actionFieldId", this.actionFieldId);
-        jo.PutStr("actionValue", this.actionValue);
-        jo.PutStr("actionTargetTableId", this.actionTargetTableId);
-        jo.PutInt("scheduleIntervalSec", (long)this.scheduleIntervalSec);
-        jo.PutInt("lastScheduledRunMs", this.lastScheduledRunMs);
-        jo.PutStr("webhookUrl", this.webhookUrl);
-        jo.PutStr("webhookMethod", this.webhookMethod);
-        jo.PutStr("webhookHeaders", this.webhookHeaders);
-        jo.PutInt("runCount", (long)this.runCount);
-        return jo;
+    public void WriteJson(JsonWriter w) {
+        w.Obj()
+            .Set("id", this.id)
+            .Set("name", this.name)
+            .Set("enabled", this.enabled)
+            .Set("tableId", this.tableId)
+            .Set("triggerKind", (int)this.triggerKind)
+            .Set("watchFieldId", this.watchFieldId)
+            .Set("condFieldId", this.condFieldId)
+            .Set("condOp", (int)this.condOp)
+            .Set("condValue", this.condValue)
+            .Set("actionKind", (int)this.actionKind)
+            .Set("actionFieldId", this.actionFieldId)
+            .Set("actionValue", this.actionValue)
+            .Set("actionTargetTableId", this.actionTargetTableId)
+            .Set("scheduleIntervalSec", this.scheduleIntervalSec)
+            .Set("lastScheduledRunMs", this.lastScheduledRunMs)
+            .Set("webhookUrl", this.webhookUrl)
+            .Set("webhookMethod", this.webhookMethod)
+            .Set("webhookHeaders", this.webhookHeaders)
+            .Set("runCount", this.runCount)
+            .EndObj();
     }
 
-    public static AutomationRule FromJsonValue(JsonValue jo) {
-        if (jo == null || !jo.IsObject()) { return null; }
+    public static AutomationRule FromDoc(JsonDoc doc, int slot) {
+        if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         AutomationRule r = new AutomationRule(
-            jo.Str("id", ""),
-            jo.Str("name", "自动化规则"),
-            jo.Str("tableId", "")
+            doc.Str(slot, "id", ""),
+            doc.Str(slot, "name", "自动化规则"),
+            doc.Str(slot, "tableId", "")
         );
-        r.enabled = jo.Bool("enabled", true);
-        int tk = jo.Int("triggerKind", 2);
+        r.enabled = doc.Bool(slot, "enabled", true);
+        int tk = doc.Int(slot, "triggerKind", 2);
         if (tk == 1) { r.triggerKind = AutomationTriggerKind.OnRecordCreated; }
         else if (tk == 3) { r.triggerKind = AutomationTriggerKind.OnConditionMatched; }
         else if (tk == 4) { r.triggerKind = AutomationTriggerKind.Scheduled; }
         else { r.triggerKind = AutomationTriggerKind.OnCellChanged; }
-        r.watchFieldId = jo.Str("watchFieldId", "");
-        r.condFieldId = jo.Str("condFieldId", "");
-        r.condOp = FilterOpUtil.FromInt(jo.Int("condOp", 0));
-        r.condValue = jo.Str("condValue", "");
-        int ak = jo.Int("actionKind", 1);
+        r.watchFieldId = doc.Str(slot, "watchFieldId", "");
+        r.condFieldId = doc.Str(slot, "condFieldId", "");
+        r.condOp = FilterOpUtil.FromInt(doc.Int(slot, "condOp", 0));
+        r.condValue = doc.Str(slot, "condValue", "");
+        int ak = doc.Int(slot, "actionKind", 1);
         if (ak == 2) { r.actionKind = AutomationActionKind.AddRecord; }
         else if (ak == 3) { r.actionKind = AutomationActionKind.AddComment; }
         else if (ak == 4) { r.actionKind = AutomationActionKind.AppendLog; }
         else if (ak == 5) { r.actionKind = AutomationActionKind.HttpWebhook; }
         else { r.actionKind = AutomationActionKind.SetCell; }
-        r.actionFieldId = jo.Str("actionFieldId", "");
-        r.actionValue = jo.Str("actionValue", "");
-        r.actionTargetTableId = jo.Str("actionTargetTableId", "");
-        r.scheduleIntervalSec = jo.Int("scheduleIntervalSec", 0);
-        r.lastScheduledRunMs = jo.Long("lastScheduledRunMs", 0L);
-        r.webhookUrl = jo.Str("webhookUrl", "");
-        r.webhookMethod = jo.Str("webhookMethod", "POST");
-        r.webhookHeaders = jo.Str("webhookHeaders", "");
-        r.runCount = jo.Int("runCount", 0);
+        r.actionFieldId = doc.Str(slot, "actionFieldId", "");
+        r.actionValue = doc.Str(slot, "actionValue", "");
+        r.actionTargetTableId = doc.Str(slot, "actionTargetTableId", "");
+        r.scheduleIntervalSec = doc.Int(slot, "scheduleIntervalSec", 0);
+        r.lastScheduledRunMs = doc.Long(slot, "lastScheduledRunMs", 0L);
+        r.webhookUrl = doc.Str(slot, "webhookUrl", "");
+        r.webhookMethod = doc.Str(slot, "webhookMethod", "POST");
+        r.webhookHeaders = doc.Str(slot, "webhookHeaders", "");
+        r.runCount = doc.Int(slot, "runCount", 0);
         return r;
     }
 }
@@ -281,28 +281,28 @@ public class AutomationRunLog {
         this.timestampMs = ts > 0L ? ts : DateTime.UtcNow().ToUnixMilliseconds();
     }
 
-    public JsonValue ToJsonValue() {
-        JsonValue jo = JsonValue.NewObject();
-        jo.PutStr("ruleId", this.ruleId);
-        jo.PutStr("ruleName", this.ruleName);
-        jo.PutStr("tableId", this.tableId);
-        jo.PutStr("recordId", this.recordId);
-        jo.PutInt("timestampMs", this.timestampMs);
-        jo.PutStr("summary", this.summary);
-        jo.PutBool("ok", this.ok);
-        return jo;
+    public void WriteJson(JsonWriter w) {
+        w.Obj()
+            .Set("ruleId", this.ruleId)
+            .Set("ruleName", this.ruleName)
+            .Set("tableId", this.tableId)
+            .Set("recordId", this.recordId)
+            .Set("timestampMs", this.timestampMs)
+            .Set("summary", this.summary)
+            .Set("ok", this.ok)
+            .EndObj();
     }
 
-    public static AutomationRunLog FromJsonValue(JsonValue jo) {
-        if (jo == null || !jo.IsObject()) { return null; }
+    public static AutomationRunLog FromDoc(JsonDoc doc, int slot) {
+        if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         return new AutomationRunLog(
-            jo.Str("ruleId", ""),
-            jo.Str("ruleName", ""),
-            jo.Str("tableId", ""),
-            jo.Str("recordId", ""),
-            jo.Str("summary", ""),
-            jo.Bool("ok", true),
-            jo.Long("timestampMs", 0L)
+            doc.Str(slot, "ruleId", ""),
+            doc.Str(slot, "ruleName", ""),
+            doc.Str(slot, "tableId", ""),
+            doc.Str(slot, "recordId", ""),
+            doc.Str(slot, "summary", ""),
+            doc.Bool(slot, "ok", true),
+            doc.Long(slot, "timestampMs", 0L)
         );
     }
 }
@@ -311,6 +311,7 @@ public class AutomationRunLog {
 public static class BitableAutomationEngine {
     public const int MaxRecursionDepth = 4;
     public const int MaxLogEntries = 200;
+    private const int MaxTotalExecutions = 50;
     public static BitableWebhookSender customWebhookSender = null;
 
     public static string RenderTemplate(string tpl, BitableTable tbl, BitableRecord rec) {
@@ -334,15 +335,11 @@ public static class BitableAutomationEngine {
     public static bool MatchesCondition(BitableTable tbl, BitableRecord rec, AutomationRule rule) {
         if (tbl == null || rec == null || rule == null) { return false; }
         if (rule.condFieldId == null || rule.condFieldId == "") { return true; }
-        FilterRule fr = new FilterRule(rule.condFieldId, rule.condOp, rule.condValue);
-        return BitableQuery.MatchRule(tbl, rec, fr);
+        return BitableQuery.MatchRule(tbl, rec, new FilterRule(rule.condFieldId, rule.condOp, rule.condValue));
     }
 
-    private const int MaxTotalExecutions = 50;
-
     public static int EvaluateOnRecordCreated(BitableBase b, BitableTable tbl, BitableRecord rec, int depth) {
-        int[] budget = new int[1];
-        budget[0] = BitableAutomationEngine.MaxTotalExecutions;
+        int[] budget = new int[] { BitableAutomationEngine.MaxTotalExecutions };
         Dictionary<string, bool> visited = new Dictionary<string, bool>();
         return BitableAutomationEngine.EvaluateOnRecordCreatedCore(b, tbl, rec, depth, budget, visited);
     }
@@ -375,8 +372,7 @@ public static class BitableAutomationEngine {
     }
 
     public static int EvaluateOnCellChanged(BitableBase b, BitableTable tbl, BitableRecord rec, string changedFieldId, int depth) {
-        int[] budget = new int[1];
-        budget[0] = BitableAutomationEngine.MaxTotalExecutions;
+        int[] budget = new int[] { BitableAutomationEngine.MaxTotalExecutions };
         Dictionary<string, bool> visited = new Dictionary<string, bool>();
         return BitableAutomationEngine.EvaluateOnCellChangedCore(b, tbl, rec, changedFieldId, depth, budget, visited);
     }
@@ -431,10 +427,7 @@ public static class BitableAutomationEngine {
             string oldStr = oldCd != null ? oldCd.DisplayText(tf) : "";
             CellData nextCd = CellData.ParseInput(tf, rendered);
             string newStr = nextCd != null ? nextCd.DisplayText(tf) : "";
-            if (oldStr == newStr) {
-                // 值无变化，避免无意义自循环
-                return false;
-            }
+            if (oldStr == newStr) { return false; }
             budget[0] = budget[0] - 1;
             rec.SetCell(tf.id, nextCd);
             b.AppendRecordChangeLog(rec, tf, oldStr, newStr, actor);
@@ -499,7 +492,6 @@ public static class BitableAutomationEngine {
             return ok;
         }
 
-        // AppendLog
         budget[0] = budget[0] - 1;
         string note = rendered != "" ? rendered : ("命中规则：" + rule.name);
         rule.runCount = rule.runCount + 1;
@@ -515,8 +507,7 @@ public static class BitableAutomationEngine {
         for (int i = 0; i < b.automations.Count; i = i + 1) {
             AutomationRule rule = b.automations[i];
             if (rule == null || !rule.enabled) { continue; }
-            if (rule.triggerKind != AutomationTriggerKind.Scheduled) { continue; }
-            if (rule.scheduleIntervalSec <= 0) { continue; }
+            if (rule.triggerKind != AutomationTriggerKind.Scheduled || rule.scheduleIntervalSec <= 0) { continue; }
             long intervalMs = (long)rule.scheduleIntervalSec * 1000L;
             if (rule.lastScheduledRunMs > 0L && (now - rule.lastScheduledRunMs) < intervalMs) { continue; }
             rule.lastScheduledRunMs = now;
@@ -532,8 +523,7 @@ public static class BitableAutomationEngine {
                 for (int ri = 0; ri < tbl.records.Count; ri = ri + 1) {
                     if (budget[0] <= 0) { break; }
                     BitableRecord rec = tbl.records[ri];
-                    if (rec == null) { continue; }
-                    if (!BitableAutomationEngine.MatchesCondition(tbl, rec, rule)) { continue; }
+                    if (rec == null || !BitableAutomationEngine.MatchesCondition(tbl, rec, rule)) { continue; }
                     if (BitableAutomationEngine.ExecuteAction(b, tbl, rec, rule, 0, budget, visited)) {
                         totalFired = totalFired + 1;
                     }
@@ -543,20 +533,21 @@ public static class BitableAutomationEngine {
         return totalFired;
     }
 
-    static string BuildDefaultWebhookPayload(BitableTable tbl, BitableRecord rec, AutomationRule rule) {
-        JsonValue jo = JsonValue.NewObject();
-        jo.PutStr("ruleId", rule.id);
-        jo.PutStr("ruleName", rule.name);
-        jo.PutStr("tableId", tbl != null ? tbl.id : "");
-        jo.PutStr("tableName", tbl != null ? tbl.name : "");
+    private static string BuildDefaultWebhookPayload(BitableTable tbl, BitableRecord rec, AutomationRule rule) {
+        JsonWriter w = new JsonWriter();
+        w.Obj()
+            .Set("ruleId", rule.id)
+            .Set("ruleName", rule.name)
+            .Set("tableId", tbl != null ? tbl.id : "")
+            .Set("tableName", tbl != null ? tbl.name : "");
         if (rec != null) {
-            jo.PutStr("recordId", rec.id);
+            w.Set("recordId", rec.id);
             if (tbl != null) {
-                jo.PutStr("title", BitableBase.PrimaryDisplayText(tbl, rec));
+                w.Set("title", BitableBase.PrimaryDisplayText(tbl, rec));
             }
         }
-        jo.PutInt("timestampMs", DateTime.UtcNow().ToUnixMilliseconds());
-        return jo.ToJson();
+        w.Set("timestampMs", DateTime.UtcNow().ToUnixMilliseconds()).EndObj();
+        return w.ToJson();
     }
 
     public static bool IsAllowedWebhookMethod(string method) {
@@ -593,18 +584,17 @@ public static class BitableAutomationEngine {
         return true;
     }
 
-    static bool ValidateWebhookHeaders(string headers, out string err) {
+    private static bool ParseOrApplyWebhookHeaders(string headers, HttpClient cli, out string err) {
         err = "";
         if (headers == null || headers == "") { return true; }
         int pos = 0;
         int count = 0;
         while (pos < headers.Length) {
             int nl = headers.IndexOf("\n", pos);
-            string line = nl >= 0 ? headers.Substring(pos, nl - pos) : headers.Substring(pos);
+            int end = nl >= 0 ? nl : headers.Length;
+            if (end > pos && (headers[end - 1] & 255) == 13) { end = end - 1; }
+            string line = headers.Substring(pos, end - pos);
             pos = nl >= 0 ? (nl + 1) : headers.Length;
-            if (line.Length > 0 && (line[line.Length - 1] & 255) == 13) {
-                line = line.Substring(0, line.Length - 1);
-            }
             if (line.Trim() == "") { continue; }
             count = count + 1;
             if (count > 64) {
@@ -622,18 +612,19 @@ public static class BitableAutomationEngine {
                 err = "包含非法或受限的 Webhook 请求头";
                 return false;
             }
+            if (cli != null) { cli.SetHeader(hk, hv); }
         }
         return true;
     }
 
-    static bool DispatchWebhook(string method, string url, string body, string headers, out string statusOut) {
+    public static bool DispatchWebhook(string method, string url, string body, string headers, out string statusOut) {
         statusOut = "";
         if (!BitableAutomationEngine.IsAllowedWebhookMethod(method)) {
             statusOut = "不支持的 Webhook HTTP 方法（仅允许 GET/POST/PUT/PATCH/DELETE）";
             return false;
         }
         string hdrErr = "";
-        if (!BitableAutomationEngine.ValidateWebhookHeaders(headers, out hdrErr)) {
+        if (!BitableAutomationEngine.ParseOrApplyWebhookHeaders(headers, null, out hdrErr)) {
             statusOut = hdrErr;
             return false;
         }
@@ -662,25 +653,7 @@ public static class BitableAutomationEngine {
                 : new HttpClient(target.Host(), target.Port())) {
                 cli.SetCallPolicy(policy);
                 cli.SetHeader("Content-Type", "application/json");
-                if (headers != null && headers != "") {
-                    int pos = 0;
-                    while (pos < headers.Length) {
-                        int nl = headers.IndexOf("\n", pos);
-                        string line = nl >= 0 ? headers.Substring(pos, nl - pos) : headers.Substring(pos);
-                        pos = nl >= 0 ? (nl + 1) : headers.Length;
-                        if (line.Length > 0 && (line[line.Length - 1] & 255) == 13) {
-                            line = line.Substring(0, line.Length - 1);
-                        }
-                        int colIdx = line.IndexOf(":");
-                        if (colIdx > 0) {
-                            string hk = line.Substring(0, colIdx).Trim();
-                            string hv = line.Substring(colIdx + 1).Trim();
-                            if (BitableAutomationEngine.IsSafeWebhookHeader(hk, hv)) {
-                                cli.SetHeader(hk, hv);
-                            }
-                        }
-                    }
-                }
+                BitableAutomationEngine.ParseOrApplyWebhookHeaders(headers, cli, out hdrErr);
                 int code = 0;
                 HttpResponse? respOpt = await cli.SendAsync(method, path, body == null ? "" : body);
                 if (respOpt != null) {

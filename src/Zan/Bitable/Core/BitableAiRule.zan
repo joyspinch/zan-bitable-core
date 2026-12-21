@@ -40,6 +40,12 @@ public class BitableAiRule {
         return true;
     }
 
+    public void WriteJson(JsonWriter w) {
+        w.Obj().Set("prompt", this.prompt).Arr("sourceIds");
+        for (int i = 0; i < this.sourceIds.Count; i++) { w.Val(this.sourceIds[i]); }
+        w.EndArr().EndObj();
+    }
+
     public JsonValue ToJsonValue() {
         JsonValue rule = JsonValue.NewObject();
         rule.PutStr("prompt", this.prompt);
@@ -49,18 +55,21 @@ public class BitableAiRule {
         return rule;
     }
 
-    public static BitableAiRule FromJsonValue(JsonValue obj, FieldDef field) {
-        if (obj == null || !obj.IsObject()) { return null; }
-        JsonValue prompt = obj.Get("prompt");
-        JsonValue ids = obj.Get("sourceIds");
-        if (prompt == null || !prompt.IsString() || ids == null || !ids.IsArray() || ids.Count() < 1 || ids.Count() > 12) { return null; }
-        List<string> sources = new List<string>();
-        for (int i = 0; i < ids.Count(); i++) {
-            JsonValue id = ids.At(i);
-            if (id == null || !id.IsString()) { return null; }
-            sources.Add(id.AsString(""));
+    public static BitableAiRule FromDoc(JsonDoc doc, int slot, FieldDef field) {
+        if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
+        int ps = doc.Get(slot, "prompt");
+        int idsSlot = doc.Get(slot, "sourceIds");
+        if (ps < 0 || doc.KindAt(ps) != 3 || idsSlot < 0 || doc.KindAt(idsSlot) != 4) { return null; }
+        int n = doc.Count(idsSlot);
+        if (n < 1 || n > 12) { return null; }
+        List<string> sources = new List<string>(n);
+        int c = doc.FirstChild(idsSlot);
+        for (int i = 0; i < n && c >= 0; i++) {
+            if (doc.KindAt(c) != 3) { return null; }
+            sources.Add(doc.StrAt(c, ""));
+            c = doc.NextSibling(c);
         }
-        BitableAiRule rule = new BitableAiRule(prompt.AsString(""), sources);
+        BitableAiRule rule = new BitableAiRule(doc.StrAt(ps, ""), sources);
         return rule.ValidFor(field) ? rule : null;
     }
 }

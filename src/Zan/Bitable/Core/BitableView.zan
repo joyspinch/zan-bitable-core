@@ -207,11 +207,10 @@ public class BitableView {
         for (int i = 0; i < this.hiddenFieldIds.Count; i = i + 1) {
             v.hiddenFieldIds.Add(this.hiddenFieldIds[i]);
         }
-        List<string> sks = this.summaryModes.Keys;
-        for (int i = 0; i < sks.Count; i = i + 1) {
+        foreach (string sk in this.summaryModes) {
             int m = 0;
-            if (this.summaryModes.TryGetValue(sks[i], out m)) {
-                v.summaryModes[sks[i]] = m;
+            if (this.summaryModes.TryGetValue(sk, out m)) {
+                v.summaryModes[sk] = m;
             }
         }
         return v;

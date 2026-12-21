@@ -32,72 +32,8 @@ public static class BitableXlsxBridge {
 
     public static void WriteTableToSheet(Workbook wb, Sheet sheet, BitableTable tbl) {
         if (wb == null || sheet == null || tbl == null) { return; }
-        // 表头样式：深靛蓝底白字加粗
-        CellStyle hdrStyle = new CellStyle();
-        hdrStyle.bold = true;
-        hdrStyle.fontColor = Argb.White();
-        hdrStyle.fillColor = Argb.FromRgb(30, 58, 138);
-        hdrStyle.borderBottom = BorderStyle.Thin;
-        hdrStyle.borderBottomColor = Argb.FromRgb(15, 23, 42);
-        hdrStyle.vertical = VAlign.Center;
-        int hdrSid = wb.styles.Intern(hdrStyle);
-
-        sheet.SetRowHeightCore(0, 24.0);
-        int[] colStyleIds = new int[tbl.fields.Count];
-        for (int ci = 0; ci < tbl.fields.Count; ci = ci + 1) {
-            FieldDef f = tbl.fields[ci];
-            sheet.SetCellValue(0, ci, CellValue.Text(f.name));
-            sheet.SetCellStyleCore(0, ci, hdrSid);
-            double charW = (double)f.widthPx / 7.5;
-            if (charW < 10.0) { charW = 10.0; }
-            sheet.SetColWidthCore(ci, charW);
-            colStyleIds[ci] = 0;
-            if (f.numberFormat != null && f.numberFormat != "" && f.numberFormat.ToLower() != "general") {
-                CellStyle cs = new CellStyle();
-                cs.numberFormat = f.numberFormat;
-                colStyleIds[ci] = wb.styles.Intern(cs);
-            }
-        }
-
         BitableFormulaEngine.RecalcAll(tbl);
-        for (int ri = 0; ri < tbl.records.Count; ri = ri + 1) {
-            BitableRecord rec = tbl.records[ri];
-            int rowIdx = ri + 1;
-            for (int ci = 0; ci < tbl.fields.Count; ci = ci + 1) {
-                FieldDef f = tbl.fields[ci];
-                CellData cd = rec.GetCell(f.id);
-                if (cd == null || !cd.hasValue) { continue; }
-                if (cd.err != null && cd.err != "") {
-                    sheet.SetCellValue(rowIdx, ci, CellValue.Text(cd.err));
-                    continue;
-                }
-                if (f.kind == FieldKind.Number || f.kind == FieldKind.Rating || f.kind == FieldKind.AutoNumber) {
-                    sheet.SetCellValue(rowIdx, ci, CellValue.Number(cd.number));
-                    if (colStyleIds[ci] > 0) { sheet.SetCellStyleCore(rowIdx, ci, colStyleIds[ci]); }
-                } else if (f.kind == FieldKind.Checkbox) {
-                    sheet.SetCellValue(rowIdx, ci, CellValue.Bool(cd.flag));
-                } else if (f.kind == FieldKind.Formula || f.kind == FieldKind.Rollup) {
-                    if (cd.resultKind == 3) {
-                        sheet.SetCellValue(rowIdx, ci, CellValue.Bool(cd.flag));
-                    } else if (cd.resultKind == 2) {
-                        sheet.SetCellValue(rowIdx, ci, CellValue.Text(cd.text == null ? "" : cd.text));
-                    } else if (cd.resultKind == 1) {
-                        if (cd.number == cd.number && cd.number > (0.0 - 1.0e308) && cd.number < 1.0e308) {
-                            sheet.SetCellValue(rowIdx, ci, CellValue.Number(cd.number));
-                            if (colStyleIds[ci] > 0) { sheet.SetCellStyleCore(rowIdx, ci, colStyleIds[ci]); }
-                        }
-                    } else if (cd.text != null && cd.text != "") {
-                        sheet.SetCellValue(rowIdx, ci, CellValue.Text(cd.text));
-                    } else if (cd.number == cd.number && cd.number > (0.0 - 1.0e308) && cd.number < 1.0e308) {
-                        sheet.SetCellValue(rowIdx, ci, CellValue.Number(cd.number));
-                        if (colStyleIds[ci] > 0) { sheet.SetCellStyleCore(rowIdx, ci, colStyleIds[ci]); }
-                    }
-                } else {
-                    sheet.SetCellValue(rowIdx, ci, CellValue.Text(cd.DisplayText(f)));
-                }
-            }
-        }
-        sheet.freezeRows = 1;
+        BitableXlsxBridge.WriteRowsToSheet(wb, sheet, tbl, tbl.fields, null);
     }
 
     public static Workbook ExportViewToWorkbook(BitableTable tbl, BitableView view) {
@@ -118,6 +54,12 @@ public static class BitableXlsxBridge {
             return;
         }
         List<FieldDef> visFields = BitableXlsxBridge.VisibleFieldsForView(tbl, view);
+        BitableFormulaEngine.RecalcAll(tbl);
+        BitableQueryResult qr = BitableQuery.Evaluate(tbl, view);
+        BitableXlsxBridge.WriteRowsToSheet(wb, sheet, tbl, visFields, qr.recordIndices);
+    }
+
+    private static void WriteRowsToSheet(Workbook wb, Sheet sheet, BitableTable tbl, List<FieldDef> cols, List<int> recordIndices) {
         CellStyle hdrStyle = new CellStyle();
         hdrStyle.bold = true;
         hdrStyle.fontColor = Argb.White();
@@ -128,9 +70,9 @@ public static class BitableXlsxBridge {
         int hdrSid = wb.styles.Intern(hdrStyle);
 
         sheet.SetRowHeightCore(0, 24.0);
-        int[] colStyleIds = new int[visFields.Count];
-        for (int ci = 0; ci < visFields.Count; ci = ci + 1) {
-            FieldDef f = visFields[ci];
+        int[] colStyleIds = new int[cols.Count];
+        for (int ci = 0; ci < cols.Count; ci = ci + 1) {
+            FieldDef f = cols[ci];
             sheet.SetCellValue(0, ci, CellValue.Text(f.name));
             sheet.SetCellStyleCore(0, ci, hdrSid);
             double charW = (double)f.widthPx / 7.5;
@@ -144,22 +86,19 @@ public static class BitableXlsxBridge {
             }
         }
 
-        BitableFormulaEngine.RecalcAll(tbl);
-        BitableQueryResult qr = BitableQuery.Evaluate(tbl, view);
-        for (int ri = 0; ri < qr.recordIndices.Count; ri = ri + 1) {
-            int recIdx = qr.recordIndices[ri];
+        int totalRows = recordIndices != null ? recordIndices.Count : tbl.records.Count;
+        for (int ri = 0; ri < totalRows; ri = ri + 1) {
+            int recIdx = recordIndices != null ? recordIndices[ri] : ri;
             if (recIdx < 0 || recIdx >= tbl.records.Count) { continue; }
             BitableRecord rec = tbl.records[recIdx];
             int rowIdx = ri + 1;
-            for (int ci = 0; ci < visFields.Count; ci = ci + 1) {
-                FieldDef f = visFields[ci];
+            for (int ci = 0; ci < cols.Count; ci = ci + 1) {
+                FieldDef f = cols[ci];
                 CellData cd = rec.GetCell(f.id);
                 if (cd == null || !cd.hasValue) { continue; }
                 if (cd.err != null && cd.err != "") {
                     sheet.SetCellValue(rowIdx, ci, CellValue.Text(cd.err));
-                    continue;
-                }
-                if (f.kind == FieldKind.Number || f.kind == FieldKind.Rating || f.kind == FieldKind.AutoNumber) {
+                } else if (f.kind == FieldKind.Number || f.kind == FieldKind.Rating || f.kind == FieldKind.AutoNumber) {
                     sheet.SetCellValue(rowIdx, ci, CellValue.Number(cd.number));
                     if (colStyleIds[ci] > 0) { sheet.SetCellStyleCore(rowIdx, ci, colStyleIds[ci]); }
                 } else if (f.kind == FieldKind.Checkbox) {
@@ -167,15 +106,8 @@ public static class BitableXlsxBridge {
                 } else if (f.kind == FieldKind.Formula || f.kind == FieldKind.Rollup) {
                     if (cd.resultKind == 3) {
                         sheet.SetCellValue(rowIdx, ci, CellValue.Bool(cd.flag));
-                    } else if (cd.resultKind == 2) {
+                    } else if (cd.resultKind == 2 || (cd.resultKind != 1 && cd.text != null && cd.text != "")) {
                         sheet.SetCellValue(rowIdx, ci, CellValue.Text(cd.text == null ? "" : cd.text));
-                    } else if (cd.resultKind == 1) {
-                        if (cd.number == cd.number && cd.number > (0.0 - 1.0e308) && cd.number < 1.0e308) {
-                            sheet.SetCellValue(rowIdx, ci, CellValue.Number(cd.number));
-                            if (colStyleIds[ci] > 0) { sheet.SetCellStyleCore(rowIdx, ci, colStyleIds[ci]); }
-                        }
-                    } else if (cd.text != null && cd.text != "") {
-                        sheet.SetCellValue(rowIdx, ci, CellValue.Text(cd.text));
                     } else if (cd.number == cd.number && cd.number > (0.0 - 1.0e308) && cd.number < 1.0e308) {
                         sheet.SetCellValue(rowIdx, ci, CellValue.Number(cd.number));
                         if (colStyleIds[ci] > 0) { sheet.SetCellStyleCore(rowIdx, ci, colStyleIds[ci]); }
@@ -551,33 +483,7 @@ public static class BitableXlsxBridge {
     }
 
     public static bool AtomicWriteFile(string path, byte[] bytes, out string error) {
-        error = "";
-        string tmpPath = path + ".tmp";
-        string bakPath = path + ".bak";
-        bool hadExisting = File.Exists(path);
-        bool movedExisting = false;
-        try {
-            File.WriteAllBytes(tmpPath, bytes);
-            if (hadExisting) {
-                if (File.Exists(bakPath)) { File.Delete(bakPath); }
-                File.Move(path, bakPath);
-                movedExisting = true;
-            }
-            File.Move(tmpPath, path);
-            if (movedExisting && File.Exists(bakPath)) {
-                try { File.Delete(bakPath); } catch (Exception ex3) { /* best-effort: ignore temp/backup cleanup failure */ }
-            }
-            return true;
-        } catch (Exception ex) {
-            try {
-                if (File.Exists(tmpPath)) { File.Delete(tmpPath); }
-            } catch (Exception ex2) { /* best-effort: ignore temp/backup cleanup failure */ }
-            if (movedExisting && !File.Exists(path) && File.Exists(bakPath)) {
-                try { File.Move(bakPath, path); } catch (Exception ex4) { /* best-effort: ignore temp/backup cleanup failure */ }
-            }
-            error = ex.Message;
-            return false;
-        }
+        return OfficeFileSave.Write(path, bytes, null, out error);
     }
 
     public static bool ExportXlsxFile(BitableBase b, string path, out string error) {
@@ -697,35 +603,9 @@ public static class BitableXlsxBridge {
             }
         }
 
-        string tmpPath = path + ".tmp";
-        string bakPath = path + ".bak";
-        bool movedToBak = false;
-        try {
-            byte[] bom = new byte[] { 239, 187, 191 };
-            string csvOut = bom.ToStr(0, 3) + sb.ToString();
-            File.WriteAllText(tmpPath, csvOut);
-            if (File.Exists(path)) {
-                if (File.Exists(bakPath)) { File.Delete(bakPath); }
-                File.Move(path, bakPath);
-                movedToBak = true;
-            }
-            File.Move(tmpPath, path);
-            if (movedToBak && File.Exists(bakPath)) {
-                try { File.Delete(bakPath); } catch (Exception) { /* best-effort: ignore temp/backup cleanup failure */ }
-            }
-            return true;
-        } catch (Exception ex) {
-            if (movedToBak && !File.Exists(path) && File.Exists(bakPath)) {
-                try { File.Move(bakPath, path); } catch (Exception) { /* best-effort: ignore backup restore failure */ }
-            }
-            try {
-                if (File.Exists(tmpPath)) { File.Delete(tmpPath); }
-            } catch (Exception ex2) {
-                // best-effort: ignore temp/backup cleanup failure
-            }
-            error = ex.Message;
-            return false;
-        }
+        byte[] bom = new byte[] { 239, 187, 191 };
+        string csvOut = bom.ToStr(0, 3) + sb.ToString();
+        return OfficeFileSave.Write(path, System.Text.Encoding.GetBytes(csvOut), null, out error);
     }
 
     private static void AppendCsvRecordRow(StringBuilder sb, BitableRecord rec, List<FieldDef> cols) {
@@ -804,18 +684,7 @@ public static class BitableXlsxBridge {
             }
         }
         if (!needQuote) { return val; }
-        StringBuilder sb = new StringBuilder();
-        sb.Append("\"");
-        for (int i = 0; i < val.Length; i = i + 1) {
-            int b = val[i] & 255;
-            if (b == 34) {
-                sb.Append("\"\"");
-            } else {
-                sb.Append(val.Substring(i, 1));
-            }
-        }
-        sb.Append("\"");
-        return sb.ToString();
+        return "\"" + val.Replace("\"", "\"\"") + "\"";
     }
 
     public static BitableBase ImportCsvFile(string path, out string error) {
@@ -903,50 +772,45 @@ public static class BitableXlsxBridge {
         return b;
     }
 
-    private static List<List<string>> ParseCsvRows(string text) {
+    public static List<List<string>> ParseCsvRows(string text) {
         List<List<string>> rows = new List<List<string>>();
         if (text == null || text == "") { return rows; }
         List<string> curRow = new List<string>();
         StringBuilder curField = new StringBuilder();
         bool inQuotes = false;
         int n = text.Length;
+        int segStart = 0;
         for (int i = 0; i < n; i = i + 1) {
             int b = text[i] & 255;
             if (inQuotes) {
                 if (b == 34) {
+                    if (i > segStart) { curField.Append(text.Substring(segStart, i - segStart)); }
                     if (i + 1 < n && (text[i + 1] & 255) == 34) {
                         curField.Append("\"");
                         i = i + 1;
                     } else {
                         inQuotes = false;
                     }
-                } else {
-                    curField.Append(text.Substring(i, 1));
+                    segStart = i + 1;
                 }
-            } else {
-                if (b == 34 && curField.Length == 0) {
-                    inQuotes = true;
-                } else if (b == 44) {
-                    curRow.Add(curField.ToString());
-                    curField = new StringBuilder();
-                } else if (b == 13) {
-                    curRow.Add(curField.ToString());
+            } else if (b == 34 && curField.Length == 0 && i == segStart) {
+                inQuotes = true;
+                segStart = i + 1;
+            } else if (b == 44 || b == 13 || b == 10) {
+                if (i > segStart) { curField.Append(text.Substring(segStart, i - segStart)); }
+                curRow.Add(curField.ToString());
+                curField.Clear();
+                if (b != 44) {
                     rows.Add(curRow);
                     curRow = new List<string>();
-                    curField = new StringBuilder();
-                    if (i + 1 < n && (text[i + 1] & 255) == 10) {
+                    if (b == 13 && i + 1 < n && (text[i + 1] & 255) == 10) {
                         i = i + 1;
                     }
-                } else if (b == 10) {
-                    curRow.Add(curField.ToString());
-                    rows.Add(curRow);
-                    curRow = new List<string>();
-                    curField = new StringBuilder();
-                } else {
-                    curField.Append(text.Substring(i, 1));
                 }
+                segStart = i + 1;
             }
         }
+        if (n > segStart) { curField.Append(text.Substring(segStart, n - segStart)); }
         if (curField.Length > 0 || curRow.Count > 0) {
             curRow.Add(curField.ToString());
             rows.Add(curRow);

@@ -507,22 +507,25 @@ public class BfCompiler {
             int quote = ch;
             this.pos = this.pos + 1;
             StringBuilder sb = new StringBuilder();
+            int segStart = this.pos;
             while (this.pos < this.src.Length) {
                 int cur = this.src[this.pos] & 255;
                 if (cur == 92 && this.pos + 1 < this.src.Length) {
+                    if (this.pos > segStart) { sb.Append(this.src.Substring(segStart, this.pos - segStart)); }
                     this.pos = this.pos + 1;
                     int esc = this.src[this.pos] & 255;
                     if (esc == 110) { sb.Append("\n"); }
                     else if (esc == 116) { sb.Append("\t"); }
                     else { sb.Append(this.src.Substring(this.pos, 1)); }
                     this.pos = this.pos + 1;
+                    segStart = this.pos;
                     continue;
                 }
                 if (cur == quote) {
+                    if (this.pos > segStart) { sb.Append(this.src.Substring(segStart, this.pos - segStart)); }
                     this.pos = this.pos + 1;
                     return BfExpr.Lit(BfVal.Str(sb.ToString()));
                 }
-                sb.Append(this.src.Substring(this.pos, 1));
                 this.pos = this.pos + 1;
             }
             return BfExpr.Lit(BfVal.Err("#SYNTAX!"));
@@ -991,12 +994,12 @@ public static class BitableFormulaEngine {
         }
         StringBuilder sb = new StringBuilder();
         int i = 0;
+        int segStart = 0;
         bool changed = false;
         while (i < expr.Length) {
             int c = expr[i] & 255;
             if (c == 34 || c == 39) {
                 int q = c;
-                int startQ = i;
                 i = i + 1;
                 while (i < expr.Length) {
                     if ((expr[i] & 255) == 92) {
@@ -1007,29 +1010,28 @@ public static class BitableFormulaEngine {
                     if ((expr[i] & 255) == q) { i = i + 1; break; }
                     i = i + 1;
                 }
-                sb.Append(expr.Substring(startQ, i - startQ));
                 continue;
             }
             if (c == 91) {
                 int start = i + 1;
                 int j = start;
                 while (j < expr.Length && (expr[j] & 255) != 93) { j = j + 1; }
-                if (j < expr.Length) {
-                    string refName = expr.Substring(start, j - start).Trim();
-                    if (refName == oldName) {
-                        sb.Append("[");
-                        sb.Append(newName);
-                        sb.Append("]");
-                        changed = true;
-                        i = j + 1;
-                        continue;
-                    }
+                if (j < expr.Length && expr.Substring(start, j - start).Trim() == oldName) {
+                    if (i > segStart) { sb.Append(expr.Substring(segStart, i - segStart)); }
+                    sb.Append("[");
+                    sb.Append(newName);
+                    sb.Append("]");
+                    changed = true;
+                    i = j + 1;
+                    segStart = i;
+                    continue;
                 }
             }
-            sb.Append(expr.Substring(i, 1));
             i = i + 1;
         }
-        return changed ? sb.ToString() : expr;
+        if (!changed) { return expr; }
+        if (expr.Length > segStart) { sb.Append(expr.Substring(segStart, expr.Length - segStart)); }
+        return sb.ToString();
     }
     public static List<string> ExtractFieldRefs(string expr) {
         List<string> refs = new List<string>();
@@ -1256,10 +1258,4 @@ public static class BitableFormulaEngine {
         return false;
     }
 
-    private static int IndexOfField(BitableTable tbl, string fieldId) {
-        for (int i = 0; i < tbl.fields.Count; i = i + 1) {
-            if (tbl.fields[i].id == fieldId) { return i; }
-        }
-        return 0 - 1;
-    }
 }

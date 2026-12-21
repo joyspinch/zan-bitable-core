@@ -75,11 +75,10 @@ public class BitableRecord {
         BitableRecord r = new BitableRecord(this.id);
         r.createdAtMs = this.createdAtMs;
         r.updatedAtMs = this.updatedAtMs;
-        List<string> ks = this.cells.Keys;
-        for (int i = 0; i < ks.Count; i = i + 1) {
+        foreach (string k in this.cells) {
             CellData cd = null;
-            if (this.cells.TryGetValue(ks[i], out cd) && cd != null) {
-                r.cells[ks[i]] = cd.Clone();
+            if (this.cells.TryGetValue(k, out cd) && cd != null) {
+                r.cells[k] = cd.Clone();
             }
         }
         for (int i = 0; i < this.comments.Count; i = i + 1) {
@@ -1644,10 +1643,9 @@ public class BitableBase {
                 this.SyncBackRelationsDelta(tbl, ch.recordId, ch.fieldId, prevV, val);
                 touchedRecs[ch.recordId] = rec;
             }
-            List<string> touchedIds = touchedRecs.Keys;
-            for (int ti = 0; ti < touchedIds.Count; ti = ti + 1) {
+            foreach (string tid in touchedRecs) {
                 BitableRecord trec = null;
-                if (touchedRecs.TryGetValue(touchedIds[ti], out trec) && trec != null) {
+                if (touchedRecs.TryGetValue(tid, out trec) && trec != null) {
                     BitableFormulaEngine.RecalcRecord(tbl, trec);
                 }
             }

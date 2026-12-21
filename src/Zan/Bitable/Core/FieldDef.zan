@@ -297,18 +297,22 @@ public class CellData {
         return c;
     }
 
+    private static void CollectUniqueTrimmed(List<string> src, List<string> dst) {
+        if (src == null) { return; }
+        for (int i = 0; i < src.Count; i = i + 1) {
+            string v = src[i] == null ? "" : src[i].Trim();
+            if (v == "") { continue; }
+            bool dup = false;
+            for (int j = 0; j < dst.Count; j = j + 1) {
+                if (dst[j] == v) { dup = true; break; }
+            }
+            if (!dup) { dst.Add(v); }
+        }
+    }
+
     public static CellData FromMultiSelect(List<string> items) {
         CellData c = new CellData();
-        if (items == null) { return c; }
-        for (int i = 0; i < items.Count; i = i + 1) {
-            string t = items[i] == null ? "" : items[i].Trim();
-            if (t == "") { continue; }
-            bool dup = false;
-            for (int j = 0; j < c.selected.Count; j = j + 1) {
-                if (c.selected[j] == t) { dup = true; break; }
-            }
-            if (!dup) { c.selected.Add(t); }
-        }
+        CellData.CollectUniqueTrimmed(items, c.selected);
         if (c.selected.Count > 0) {
             c.hasValue = true;
             c.text = BitableUtil.JoinComma(c.selected);
@@ -317,39 +321,13 @@ public class CellData {
     }
 
     public static CellData FromAttachments(List<string> paths) {
-        CellData c = new CellData();
-        if (paths == null) { return c; }
-        for (int i = 0; i < paths.Count; i = i + 1) {
-            string p = paths[i] == null ? "" : paths[i].Trim();
-            if (p == "") { continue; }
-            bool dup = false;
-            for (int j = 0; j < c.selected.Count; j = j + 1) {
-                if (c.selected[j] == p) { dup = true; break; }
-            }
-            if (!dup) { c.selected.Add(p); }
-        }
-        if (c.selected.Count > 0) {
-            c.hasValue = true;
-            c.text = BitableUtil.JoinComma(c.selected);
-        }
-        return c;
+        return CellData.FromMultiSelect(paths);
     }
 
     public static CellData FromRelation(List<string> recordIds) {
         CellData c = new CellData();
-        if (recordIds == null) { return c; }
-        for (int i = 0; i < recordIds.Count; i = i + 1) {
-            string rid = recordIds[i] == null ? "" : recordIds[i].Trim();
-            if (rid == "") { continue; }
-            bool dup = false;
-            for (int j = 0; j < c.selected.Count; j = j + 1) {
-                if (c.selected[j] == rid) { dup = true; break; }
-            }
-            if (!dup) { c.selected.Add(rid); }
-        }
-        if (c.selected.Count > 0) {
-            c.hasValue = true;
-        }
+        CellData.CollectUniqueTrimmed(recordIds, c.selected);
+        c.hasValue = c.selected.Count > 0;
         return c;
     }
 
@@ -561,34 +539,21 @@ public class CellData {
 
     private static string CleanNumericInput(string s) {
         if (s == null || s == "") { return ""; }
-        StringBuilder sb = new StringBuilder();
-        int i = 0;
         int n = s.Length;
+        byte[] outBuf = new byte[n];
+        int w = 0;
+        int i = 0;
         while (i < n) {
             int b = s[i] & 255;
-            if (b == 32 || b == 9 || b == 44 || b == 36) {
-                i = i + 1;
-                continue;
-            }
-            if (b == 0xC2 && i + 1 < n) {
-                int b2 = s[i + 1] & 255;
-                if (b2 == 0xA5 || b2 == 0xA3) {
-                    i = i + 2;
-                    continue;
-                }
-            }
-            if (b == 0xEF && i + 2 < n && (s[i + 1] & 255) == 0xBF && (s[i + 2] & 255) == 0xA5) {
-                i = i + 3;
-                continue;
-            }
-            if (b == 0xE2 && i + 2 < n && (s[i + 1] & 255) == 0x82 && (s[i + 2] & 255) == 0xAC) {
-                i = i + 3;
-                continue;
-            }
-            sb.Append(s.Substring(i, 1));
+            if (b == 32 || b == 9 || b == 44 || b == 36) { i = i + 1; continue; }
+            if (b == 0xC2 && i + 1 < n && ((s[i + 1] & 255) == 0xA5 || (s[i + 1] & 255) == 0xA3)) { i = i + 2; continue; }
+            if (b == 0xEF && i + 2 < n && (s[i + 1] & 255) == 0xBF && (s[i + 2] & 255) == 0xA5) { i = i + 3; continue; }
+            if (b == 0xE2 && i + 2 < n && (s[i + 1] & 255) == 0x82 && (s[i + 2] & 255) == 0xAC) { i = i + 3; continue; }
+            outBuf[w] = (byte)b;
+            w = w + 1;
             i = i + 1;
         }
-        return sb.ToString();
+        return outBuf.ToStr(0, w);
     }
 }
 
@@ -681,25 +646,11 @@ public static class BitableUtil {
         isoDate = "";
         if (raw == null) { return false; }
         string s = raw.Trim();
-        if (s == "") { return false; }
-        int sep1 = s.IndexOf("-", 0);
-        int sepChar = 45;
-        if (sep1 < 0) {
-            sep1 = s.IndexOf("/", 0);
-            sepChar = 47;
-        }
-        if (sep1 != 4) { return false; }
-        int sep2 = 0 - 1;
-        for (int i = sep1 + 1; i < s.Length; i = i + 1) {
-            if ((s[i] & 255) == sepChar) { sep2 = i; break; }
-        }
-        if (sep2 <= sep1 + 1 || sep2 + 1 >= s.Length) { return false; }
-        int y = DateTime.ParseDigits(s, 0, 4);
-        int m = DateTime.ParseDigits(s, sep1 + 1, sep2 - sep1 - 1);
-        int d = DateTime.ParseDigits(s, sep2 + 1, s.Length - sep2 - 1);
-        if (y < 1 || m < 1 || m > 12 || d < 1 || d > DateTime.DaysInMonth(y, m)) {
-            return false;
-        }
+        if (s.IndexOf(" ", 0) >= 0 || s.IndexOf("T", 0) >= 0) { return false; }
+        int y = 0;
+        int m = 0;
+        int d = 0;
+        if (!BitableUtil.TryParseYmd(s, out y, out m, out d)) { return false; }
         isoDate = DateTime.FromDate(y, m, d).ToDateString();
         return true;
     }
@@ -755,11 +706,12 @@ public static class BitableUtil {
         }
         StringBuilder sb = new StringBuilder();
         if (neg) { sb.Append("-"); }
-        for (int i = intStart; i < intEnd; i = i + 1) {
-            if (i > intStart && (intEnd - i) % 3 == 0) {
-                sb.Append(",");
-            }
-            sb.Append(raw.Substring(i, 1));
+        int firstGroup = intLen % 3;
+        if (firstGroup == 0) { firstGroup = 3; }
+        sb.Append(raw.Substring(intStart, firstGroup));
+        for (int i = intStart + firstGroup; i < intEnd; i = i + 3) {
+            sb.Append(",");
+            sb.Append(raw.Substring(i, 3));
         }
         if (dot >= 0) {
             sb.Append(raw.Substring(dot, raw.Length - dot));
