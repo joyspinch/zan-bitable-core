@@ -260,7 +260,7 @@ public class BfExpr {
 }
 
 // 公式递归下降编译器：将表达式一次性编译为 BfExpr AST。
-public class BfCompiler {
+internal class BfCompiler {
     private const int MaxAstNodes = 512;
     private const int MaxBinChain = 64;
     private string src;
@@ -597,7 +597,7 @@ public class BfCompiler {
 }
 
 // 递归下降公式求值器（兼容入口，底层委托给编译型 BfCompiler + BfExpr）。
-public class BitableFormulaParser {
+internal class BitableFormulaParser {
     private string src;
     private BitableTable tbl;
     private BitableRecord rec;

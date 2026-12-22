@@ -426,7 +426,7 @@ public class BitableCellChange {
 }
 
 // 跨表关系裁剪快照（记录删行撤销时恢复指向被删记录的所有单向/双向关联）。
-public class BitablePrunedRelation {
+internal class BitablePrunedRelation {
     public string tableId;
     public string recordId;
     public string fieldId;
@@ -441,7 +441,7 @@ public class BitablePrunedRelation {
 }
 
 // 撤销条目（支持 O(1) 单元格/记录差量 Delta Undo 与结构变更表快照混合栈，无环）。
-public class BitableUndoEntry {
+internal class BitableUndoEntry {
     public int mode;               // 0=TableSnapshot, 1=CellDelta, 2=AddRecordDelta, 3=DeleteRecordDelta, 4=BatchCellDelta
     public string label;
     public string tableId;
