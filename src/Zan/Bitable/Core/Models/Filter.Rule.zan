@@ -1,0 +1,18 @@
+using System;
+namespace Zan.Bitable.Core;
+
+public class FilterRule {
+    public string fieldId;
+    public FilterOp op;
+    public string value;
+
+    public FilterRule(string fieldId, FilterOp op, string value) {
+        this.fieldId = fieldId == null ? "" : fieldId;
+        this.op = op;
+        this.value = value == null ? "" : value;
+    }
+
+    public FilterRule Clone() {
+        return new FilterRule(this.fieldId, this.op, this.value);
+    }
+}

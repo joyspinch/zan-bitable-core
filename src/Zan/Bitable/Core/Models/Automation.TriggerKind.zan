@@ -1,0 +1,15 @@
+using System;
+using System.Collections.Generic;
+using Zan.Json;
+using Zan.Net.External;
+using Zan.Net.Http;
+using Zan.Net.Http.Client;
+namespace Zan.Bitable.Core;
+
+// 自动化触发类型。
+public enum AutomationTriggerKind {
+    OnRecordCreated = 1,
+    OnCellChanged = 2,
+    OnConditionMatched = 3,
+    Scheduled = 4
+}

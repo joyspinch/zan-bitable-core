@@ -1,0 +1,326 @@
+using System;
+using System.Text;
+using Zan.Office.Core;
+using Zan.Xlsx;
+namespace Zan.Bitable.Core;
+
+// 单元格运行时值（各类型统一载体）。
+public class CellData {
+    public bool hasValue;
+    public string text;
+    public double number;
+    public bool flag;
+    public List<string> selected;
+    public string err;
+    public string aiStamp = "";
+
+    public CellData() {
+        this.hasValue = false;
+        this.text = "";
+        this.number = 0.0;
+        this.flag = false;
+        this.selected = new List<string>();
+        this.err = "";
+        this.resultKind = 0;
+    }
+
+    // 计算结果精确类型标记（0=未指定/兼容旧数据，1=数值，2=文本，3=布尔）。
+    public int resultKind;
+
+    public static CellData Empty() {
+        return new CellData();
+    }
+
+    public static CellData FromText(string s) {
+        CellData c = new CellData();
+        if (s == null || s == "") { return c; }
+        c.hasValue = true;
+        c.text = s;
+        c.resultKind = 2;
+        return c;
+    }
+
+    public static CellData FromNumber(double v) {
+        CellData c = new CellData();
+        c.hasValue = true;
+        c.number = v;
+        c.resultKind = 1;
+        return c;
+    }
+
+    public static CellData FromBool(bool b) {
+        CellData c = new CellData();
+        c.hasValue = true;
+        c.flag = b;
+        c.resultKind = 3;
+        return c;
+    }
+
+    public static CellData FromSingleSelect(string name) {
+        CellData c = new CellData();
+        if (name == null || name.Trim() == "") { return c; }
+        c.hasValue = true;
+        c.text = name.Trim();
+        c.selected.Add(c.text);
+        return c;
+    }
+
+    private static void CollectUniqueTrimmed(List<string> src, List<string> dst) {
+        if (src == null) { return; }
+        for (int i = 0; i < src.Count; i = i + 1) {
+            string v = src[i] == null ? "" : src[i].Trim();
+            if (v == "") { continue; }
+            bool dup = false;
+            for (int j = 0; j < dst.Count; j = j + 1) {
+                if (dst[j] == v) { dup = true; break; }
+            }
+            if (!dup) { dst.Add(v); }
+        }
+    }
+
+    public static CellData FromMultiSelect(List<string> items) {
+        CellData c = new CellData();
+        CellData.CollectUniqueTrimmed(items, c.selected);
+        if (c.selected.Count > 0) {
+            c.hasValue = true;
+            c.text = BitableUtil.JoinComma(c.selected);
+        }
+        return c;
+    }
+
+    public static CellData FromAttachments(List<string> paths) {
+        return CellData.FromMultiSelect(paths);
+    }
+
+    public static CellData FromRelation(List<string> recordIds) {
+        CellData c = new CellData();
+        CellData.CollectUniqueTrimmed(recordIds, c.selected);
+        c.hasValue = c.selected.Count > 0;
+        return c;
+    }
+
+    public static CellData FromError(string errCode) {
+        CellData c = new CellData();
+        c.hasValue = true;
+        c.err = errCode == null ? "#ERR!" : errCode;
+        return c;
+    }
+
+    public CellData Clone() {
+        CellData c = new CellData();
+        c.hasValue = this.hasValue;
+        c.text = this.text;
+        c.number = this.number;
+        c.flag = this.flag;
+        c.err = this.err;
+        c.aiStamp = this.aiStamp;
+        c.resultKind = this.resultKind;
+        for (int i = 0; i < this.selected.Count; i = i + 1) {
+            c.selected.Add(this.selected[i]);
+        }
+        return c;
+    }
+
+    public bool IsEmpty(FieldDef f) {
+        if (this.err != null && this.err != "") { return false; }
+        if (!this.hasValue) { return true; }
+        if (f == null) { return this.text == "" && this.selected.Count == 0; }
+        if (f.kind == FieldKind.Checkbox) { return false; }
+        if (f.kind == FieldKind.Number || f.kind == FieldKind.Rating) { return false; }
+        if (f.kind == FieldKind.MultiSelect || f.kind == FieldKind.SingleSelect || f.kind == FieldKind.Relation || f.kind == FieldKind.Attachment) {
+            return this.selected.Count == 0 && this.text == "";
+        }
+        if (f.kind == FieldKind.AutoNumber) {
+            return !this.hasValue;
+        }
+        if (f.kind == FieldKind.Lookup) {
+            return this.text == "" && this.selected.Count == 0;
+        }
+        if (f.kind == FieldKind.Formula || f.kind == FieldKind.Rollup) {
+            return !this.hasValue;
+        }
+        return this.text == "";
+    }
+
+    public double AsDouble(FieldDef f) {
+        if (!this.hasValue || (this.err != null && this.err != "")) { return 0.0; }
+        if (f != null && (f.kind == FieldKind.Number || f.kind == FieldKind.Rating || f.kind == FieldKind.AutoNumber)) {
+            return this.number;
+        }
+        if (f != null && f.kind == FieldKind.Checkbox) {
+            return this.flag ? 1.0 : 0.0;
+        }
+        if (f != null && (f.kind == FieldKind.Formula || f.kind == FieldKind.Rollup)) {
+            if (this.resultKind == 1) { return this.number; }
+            if (this.resultKind == 3) { return this.flag ? 1.0 : 0.0; }
+            if (this.text == "" || this.number != 0.0) {
+                double parsed = 0.0;
+                if (this.text != "" && NumText.TryParse(this.text, out parsed)) { return parsed; }
+                return this.number;
+            }
+        }
+        double d = 0.0;
+        if (this.text != "" && NumText.TryParse(this.text, out d)) { return d; }
+        return this.number;
+    }
+
+    public bool AsBool(FieldDef f) {
+        if (!this.hasValue) { return false; }
+        if (f != null && f.kind == FieldKind.Checkbox) { return this.flag; }
+        if (f != null && (f.kind == FieldKind.Number || f.kind == FieldKind.Rating)) { return this.number != 0.0; }
+        if (this.flag) { return true; }
+        string lo = this.text == null ? "" : this.text.Trim().ToLower();
+        return lo == "true" || lo == "1" || lo == "yes" || lo == "是";
+    }
+
+    public string DisplayText(FieldDef f) {
+        if (this.err != null && this.err != "") { return this.err; }
+        if (!this.hasValue) {
+            if (f != null && f.kind == FieldKind.Checkbox) { return "false"; }
+            return "";
+        }
+        if (f == null) { return this.text; }
+        if (f.kind == FieldKind.Checkbox) {
+            return this.flag ? "☑ 是" : "☐ 否";
+        }
+        if (f.kind == FieldKind.Rating) {
+            double rv = this.number;
+            if ((rv - rv) != 0.0 || rv < 0.0) { rv = 0.0; }
+            if (rv > 5.0) { rv = 5.0; }
+            int r = (int)Math.Round(rv);
+            if (r < 0) { r = 0; }
+            if (r > 5) { r = 5; }
+            string stars = "";
+            for (int i = 0; i < r; i = i + 1) { stars = stars + "★"; }
+            for (int i = r; i < 5; i = i + 1) { stars = stars + "☆"; }
+            return stars;
+        }
+        if (f.kind == FieldKind.Number) {
+            return BitableUtil.FormatNumber(this.number, f.numberFormat);
+        }
+        if (f.kind == FieldKind.Formula || f.kind == FieldKind.Rollup) {
+            if (this.resultKind == 3) { return this.flag ? "TRUE" : "FALSE"; }
+            if (this.text != "") { return this.text; }
+            return BitableUtil.FormatNumber(this.number, f.numberFormat);
+        }
+        if (f.kind == FieldKind.Relation) {
+            if (this.text != "") { return this.text; }
+            if (this.selected.Count > 0) { return BitableUtil.JoinComma(this.selected); }
+            return "";
+        }
+        if (f.kind == FieldKind.Lookup) {
+            if (this.selected.Count > 0) { return BitableUtil.JoinComma(this.selected); }
+            return this.text;
+        }
+        if (f.kind == FieldKind.SingleSelect) {
+            if (this.selected.Count > 0) { return this.selected[0]; }
+            return this.text;
+        }
+        if (f.kind == FieldKind.AutoNumber) {
+            double av = this.number;
+            if ((av - av) != 0.0 || av < -2147483648.0 || av > 2147483647.0) { av = 0.0; }
+            int n = (int)Math.Round(av);
+            if (f.numberFormat != null && f.numberFormat != "") {
+                return f.numberFormat + n.ToString();
+            }
+            return n.ToString();
+        }
+        if (f.kind == FieldKind.Attachment) {
+            if (this.selected.Count > 0) {
+                List<string> names = new List<string>();
+                for (int i = 0; i < this.selected.Count; i = i + 1) {
+                    names.Add(BitableUtil.BaseFileName(this.selected[i]));
+                }
+                return BitableUtil.JoinComma(names);
+            }
+            return BitableUtil.BaseFileName(this.text);
+        }
+        if (f.kind == FieldKind.MultiSelect) {
+            if (this.selected.Count > 0) { return BitableUtil.JoinComma(this.selected); }
+            return this.text;
+        }
+        return this.text;
+    }
+
+    // 解析用户输入的纯文本为对应字段类型的 CellData。
+    public static CellData ParseInput(FieldDef f, string raw) {
+        if (raw == null) { return CellData.Empty(); }
+        string s = raw.Trim();
+        if (f == null || f.kind == FieldKind.Text || f.kind == FieldKind.Person) {
+            return CellData.FromText(s);
+        }
+        if (f.kind == FieldKind.Date) {
+            if (s == "") { return CellData.Empty(); }
+            string normDate = "";
+            if (BitableUtil.TryNormalizeDate(s, out normDate)) {
+                return CellData.FromText(normDate);
+            }
+            return CellData.FromText(s);
+        }
+        if (f.kind == FieldKind.Url) {
+            if (s == "") { return CellData.Empty(); }
+            return CellData.FromText(s);
+        }
+        if (f.kind == FieldKind.Number) {
+            if (s == "") { return CellData.Empty(); }
+            double v = 0.0;
+            if (NumText.TryParse(s, out v)) { return CellData.FromNumber(v); }
+            string cleaned = CellData.CleanNumericInput(s);
+            if (cleaned != "" && NumText.TryParse(cleaned, out v)) { return CellData.FromNumber(v); }
+            return CellData.FromError("#VALUE!");
+        }
+        if (f.kind == FieldKind.Rating) {
+            if (s == "") { return CellData.FromNumber(0.0); }
+            double v = 0.0;
+            if (NumText.TryParse(s, out v)) {
+                if (v < 0.0) { v = 0.0; }
+                if (v > 5.0) { v = 5.0; }
+                return CellData.FromNumber(Math.Round(v));
+            }
+            return CellData.FromNumber(0.0);
+        }
+        if (f.kind == FieldKind.Checkbox) {
+            string lo = s.ToLower();
+            bool b = lo == "true" || lo == "1" || lo == "yes" || lo == "是" || lo == "✓" || lo == "☑" || lo == "☑ 是" || lo == "☑是";
+            return CellData.FromBool(b);
+        }
+        if (f.kind == FieldKind.SingleSelect) {
+            if (s == "") { return CellData.Empty(); }
+            f.EnsureOption(s);
+            return CellData.FromSingleSelect(s);
+        }
+        if (f.kind == FieldKind.MultiSelect) {
+            if (s == "") { return CellData.Empty(); }
+            List<string> parts = BitableUtil.SplitTags(s);
+            for (int i = 0; i < parts.Count; i = i + 1) {
+                f.EnsureOption(parts[i]);
+            }
+            return CellData.FromMultiSelect(parts);
+        }
+        if (f.kind == FieldKind.Attachment) {
+            if (s == "") { return CellData.Empty(); }
+            List<string> parts = BitableUtil.SplitTags(s);
+            return CellData.FromAttachments(parts);
+        }
+        return CellData.FromText(s);
+    }
+
+    private static string CleanNumericInput(string s) {
+        if (s == null || s == "") { return ""; }
+        int n = s.Length;
+        byte[] outBuf = new byte[n];
+        int w = 0;
+        int i = 0;
+        while (i < n) {
+            int b = s[i] & 255;
+            if (b == 32 || b == 9 || b == 44 || b == 36) { i = i + 1; continue; }
+            if (b == 0xC2 && i + 1 < n && ((s[i + 1] & 255) == 0xA5 || (s[i + 1] & 255) == 0xA3)) { i = i + 2; continue; }
+            if (b == 0xEF && i + 2 < n && (s[i + 1] & 255) == 0xBF && (s[i + 2] & 255) == 0xA5) { i = i + 3; continue; }
+            if (b == 0xE2 && i + 2 < n && (s[i + 1] & 255) == 0x82 && (s[i + 2] & 255) == 0xAC) { i = i + 3; continue; }
+            outBuf[w] = (byte)b;
+            w = w + 1;
+            i = i + 1;
+        }
+        return outBuf.ToStr(0, w);
+    }
+}

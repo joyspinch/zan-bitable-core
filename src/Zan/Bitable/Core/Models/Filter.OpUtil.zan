@@ -1,0 +1,38 @@
+using System;
+namespace Zan.Bitable.Core;
+
+public static class FilterOpUtil {
+    public static FilterOp FromInt(int v) {
+        if (v == 1) { return FilterOp.NotContains; }
+        if (v == 2) { return FilterOp.Equals; }
+        if (v == 3) { return FilterOp.NotEquals; }
+        if (v == 4) { return FilterOp.GreaterThan; }
+        if (v == 5) { return FilterOp.LessThan; }
+        if (v == 6) { return FilterOp.GreaterEq; }
+        if (v == 7) { return FilterOp.LessEq; }
+        if (v == 8) { return FilterOp.IsEmpty; }
+        if (v == 9) { return FilterOp.IsNotEmpty; }
+        if (v == 10) { return FilterOp.Checked; }
+        if (v == 11) { return FilterOp.Unchecked; }
+        if (v == 12) { return FilterOp.HasAnyOf; }
+        if (v == 13) { return FilterOp.HasAllOf; }
+        return FilterOp.Contains;
+    }
+
+    public static string Label(FilterOp op) {
+        if (op == FilterOp.NotContains) { return "不包含"; }
+        if (op == FilterOp.Equals) { return "等于"; }
+        if (op == FilterOp.NotEquals) { return "不等于"; }
+        if (op == FilterOp.GreaterThan) { return "大于"; }
+        if (op == FilterOp.LessThan) { return "小于"; }
+        if (op == FilterOp.GreaterEq) { return "大于等于"; }
+        if (op == FilterOp.LessEq) { return "小于等于"; }
+        if (op == FilterOp.IsEmpty) { return "为空"; }
+        if (op == FilterOp.IsNotEmpty) { return "不为空"; }
+        if (op == FilterOp.Checked) { return "已勾选"; }
+        if (op == FilterOp.Unchecked) { return "未勾选"; }
+        if (op == FilterOp.HasAnyOf) { return "包含任一"; }
+        if (op == FilterOp.HasAllOf) { return "包含全部"; }
+        return "包含";
+    }
+}

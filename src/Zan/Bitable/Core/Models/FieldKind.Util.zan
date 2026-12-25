@@ -1,0 +1,76 @@
+using System;
+using System.Text;
+using Zan.Office.Core;
+using Zan.Xlsx;
+namespace Zan.Bitable.Core;
+
+public static class FieldKindUtil {
+    public static FieldKind FromInt(int v) {
+        if (v == 1) { return FieldKind.Number; }
+        if (v == 2) { return FieldKind.SingleSelect; }
+        if (v == 3) { return FieldKind.MultiSelect; }
+        if (v == 4) { return FieldKind.Checkbox; }
+        if (v == 5) { return FieldKind.Date; }
+        if (v == 6) { return FieldKind.Url; }
+        if (v == 7) { return FieldKind.Formula; }
+        if (v == 8) { return FieldKind.Person; }
+        if (v == 9) { return FieldKind.Rating; }
+        if (v == 10) { return FieldKind.Relation; }
+        if (v == 11) { return FieldKind.Lookup; }
+        if (v == 12) { return FieldKind.Rollup; }
+        if (v == 13) { return FieldKind.Attachment; }
+        if (v == 14) { return FieldKind.AutoNumber; }
+        if (v == 15) { return FieldKind.CreatedTime; }
+        if (v == 16) { return FieldKind.ModifiedTime; }
+        return FieldKind.Text;
+    }
+
+    public static string Label(FieldKind k) {
+        if (k == FieldKind.Number) { return "数字"; }
+        if (k == FieldKind.SingleSelect) { return "单选"; }
+        if (k == FieldKind.MultiSelect) { return "多选"; }
+        if (k == FieldKind.Checkbox) { return "复选框"; }
+        if (k == FieldKind.Date) { return "日期"; }
+        if (k == FieldKind.Url) { return "链接"; }
+        if (k == FieldKind.Formula) { return "公式"; }
+        if (k == FieldKind.Person) { return "人员"; }
+        if (k == FieldKind.Rating) { return "评分"; }
+        if (k == FieldKind.Relation) { return "关联"; }
+        if (k == FieldKind.Lookup) { return "查找引用"; }
+        if (k == FieldKind.Rollup) { return "汇总"; }
+        if (k == FieldKind.Attachment) { return "附件"; }
+        if (k == FieldKind.AutoNumber) { return "自动编号"; }
+        if (k == FieldKind.CreatedTime) { return "创建时间"; }
+        if (k == FieldKind.ModifiedTime) { return "更新时间"; }
+        return "文本";
+    }
+
+    public static string IconTag(FieldKind k) {
+        if (k == FieldKind.Number) { return "#"; }
+        if (k == FieldKind.SingleSelect) { return "◉"; }
+        if (k == FieldKind.MultiSelect) { return "☰"; }
+        if (k == FieldKind.Checkbox) { return "☑"; }
+        if (k == FieldKind.Date) { return "◷"; }
+        if (k == FieldKind.Url) { return "⛓"; }
+        if (k == FieldKind.Formula) { return "fx"; }
+        if (k == FieldKind.Person) { return "👤"; }
+        if (k == FieldKind.Rating) { return "★"; }
+        if (k == FieldKind.Relation) { return "⇄"; }
+        if (k == FieldKind.Lookup) { return "↗"; }
+        if (k == FieldKind.Rollup) { return "Σ"; }
+        if (k == FieldKind.Attachment) { return "📎"; }
+        if (k == FieldKind.AutoNumber) { return "#1"; }
+        if (k == FieldKind.CreatedTime) { return "◷+"; }
+        if (k == FieldKind.ModifiedTime) { return "◷↻"; }
+        return "A";
+    }
+
+    public static bool IsSystemField(FieldKind k) {
+        return k == FieldKind.AutoNumber || k == FieldKind.CreatedTime || k == FieldKind.ModifiedTime;
+    }
+
+    public static bool IsComputed(FieldKind k) {
+        return k == FieldKind.Formula || k == FieldKind.Lookup || k == FieldKind.Rollup
+            || k == FieldKind.AutoNumber || k == FieldKind.CreatedTime || k == FieldKind.ModifiedTime;
+    }
+}

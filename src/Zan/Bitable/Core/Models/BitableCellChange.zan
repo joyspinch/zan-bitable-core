@@ -1,0 +1,17 @@
+using System;
+namespace Zan.Bitable.Core;
+
+// 单个单元格差量变更记录（供批量 Delta Undo 复用，无环）。
+public class BitableCellChange {
+    public string recordId;
+    public string fieldId;
+    public CellData beforeCell;
+    public CellData afterCell;
+
+    public BitableCellChange(string recordId, string fieldId, CellData beforeCell, CellData afterCell) {
+        this.recordId = recordId == null ? "" : recordId;
+        this.fieldId = fieldId == null ? "" : fieldId;
+        this.beforeCell = beforeCell == null ? null : beforeCell.Clone();
+        this.afterCell = afterCell == null ? null : afterCell.Clone();
+    }
+}

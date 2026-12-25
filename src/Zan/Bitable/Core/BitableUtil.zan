@@ -1,0 +1,206 @@
+using System;
+using System.Text;
+using Zan.Office.Core;
+using Zan.Xlsx;
+namespace Zan.Bitable.Core;
+
+public static class BitableUtil {
+    public static string BaseFileName(string path) {
+        if (path == null || path == "") { return ""; }
+        int last = 0 - 1;
+        for (int i = 0; i < path.Length; i = i + 1) {
+            int c = path[i] & 255;
+            if (c == 47 || c == 92) { last = i; }
+        }
+        if (last >= 0 && last + 1 < path.Length) {
+            return path.Substring(last + 1, path.Length - last - 1);
+        }
+        return path;
+    }
+
+    public static bool IsImageFilePath(string path) {
+        if (path == null || path == "") { return false; }
+        string lo = path.ToLower();
+        return lo.EndsWith(".png") || lo.EndsWith(".jpg") || lo.EndsWith(".jpeg") || lo.EndsWith(".bmp") || lo.EndsWith(".webp");
+    }
+
+    public static string FormatTimestampMs(long ms) {
+        if (ms <= 0L) { return ""; }
+        DateTime dt = DateTime.FromUnixMilliseconds(ms).ToLocalTime();
+        string y = dt.Year().ToString();
+        string mo = dt.Month() < 10 ? ("0" + dt.Month().ToString()) : dt.Month().ToString();
+        string d = dt.Day() < 10 ? ("0" + dt.Day().ToString()) : dt.Day().ToString();
+        string h = dt.Hour() < 10 ? ("0" + dt.Hour().ToString()) : dt.Hour().ToString();
+        string mi = dt.Minute() < 10 ? ("0" + dt.Minute().ToString()) : dt.Minute().ToString();
+        return y + "-" + mo + "-" + d + " " + h + ":" + mi;
+    }
+
+    public static bool TryParseYmd(string raw, out int y, out int m, out int d) {
+        y = 0; m = 0; d = 0;
+        if (raw == null) { return false; }
+        string s = raw.Trim();
+        if (s == "") { return false; }
+        int sp = s.IndexOf(" ", 0);
+        if (sp > 0) { s = s.Substring(0, sp); }
+        int tp = s.IndexOf("T", 0);
+        if (tp > 0) { s = s.Substring(0, tp); }
+        int sep1 = s.IndexOf("-", 0);
+        int sepChar = 45;
+        if (sep1 < 0) { sep1 = s.IndexOf("/", 0); sepChar = 47; }
+        if (sep1 != 4) { return false; }
+        int sep2 = 0 - 1;
+        for (int i = sep1 + 1; i < s.Length; i = i + 1) {
+            if ((s[i] & 255) == sepChar) { sep2 = i; break; }
+        }
+        if (sep2 <= sep1 + 1 || sep2 + 1 >= s.Length) { return false; }
+        int yy = DateTime.ParseDigits(s, 0, 4);
+        int mm = DateTime.ParseDigits(s, sep1 + 1, sep2 - sep1 - 1);
+        int dd = DateTime.ParseDigits(s, sep2 + 1, s.Length - sep2 - 1);
+        if (yy < 1 || mm < 1 || mm > 12 || dd < 1 || dd > DateTime.DaysInMonth(yy, mm)) { return false; }
+        y = yy; m = mm; d = dd;
+        return true;
+    }
+    public static string JoinComma(List<string> items) {
+        if (items == null || items.Count == 0) { return ""; }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.Count; i = i + 1) {
+            if (i > 0) { sb.Append(", "); }
+            sb.Append(items[i]);
+        }
+        return sb.ToString();
+    }
+
+    public static List<string> SplitTags(string s) {
+        List<string> outList = new List<string>();
+        if (s == null || s == "") { return outList; }
+        int start = 0;
+        for (int i = 0; i <= s.Length; i = i + 1) {
+            bool isSep = i == s.Length;
+            if (!isSep) {
+                int c = s[i] & 255;
+                isSep = (c == 44 || c == 59 || c == 124); // ',' ';' '|'
+            }
+            if (isSep) {
+                string part = s.Substring(start, i - start).Trim();
+                if (part != "") { outList.Add(part); }
+                start = i + 1;
+            }
+        }
+        return outList;
+    }
+
+    public static bool TryNormalizeDate(string raw, out string isoDate) {
+        isoDate = "";
+        if (raw == null) { return false; }
+        string s = raw.Trim();
+        if (s.IndexOf(" ", 0) >= 0 || s.IndexOf("T", 0) >= 0) { return false; }
+        int y = 0;
+        int m = 0;
+        int d = 0;
+        if (!BitableUtil.TryParseYmd(s, out y, out m, out d)) { return false; }
+        isoDate = DateTime.FromDate(y, m, d).ToDateString();
+        return true;
+    }
+
+    public static bool IsValidUrl(string raw) {
+        if (raw == null) { return false; }
+        string s = raw.Trim().ToLower();
+        if (s == "") { return false; }
+        if (s.StartsWith("http://") && s.Length > 7) { return true; }
+        if (s.StartsWith("https://") && s.Length > 8) { return true; }
+        if (s.StartsWith("mailto:") && s.IndexOf("@", 7) > 7) { return true; }
+        if (s.StartsWith("www.") && s.IndexOf(".", 4) > 4) { return true; }
+        return false;
+    }
+
+    public static string FormatNumber(double v, string fmt) {
+        if (v != v || v - v != 0.0) { return "#NUM!"; }
+        if (fmt == "0%") {
+            double pct = v * 100.0;
+            return NumText.Encode(Math.Round(pct)) + "%";
+        }
+        if (fmt == "0.00%") {
+            double pct2 = Math.Round(v * 10000.0) / 100.0;
+            return BitableUtil.FixedDecimals(pct2, 2) + "%";
+        }
+        if (fmt == "0") {
+            return NumText.Encode(Math.Round(v));
+        }
+        if (fmt == "0.00") {
+            return BitableUtil.FixedDecimals(v, 2);
+        }
+        if (fmt == "#,##0.00") {
+            return BitableUtil.FormatGroupedDecimals(v, 2);
+        }
+        if (fmt == "¥#,##0.00" || fmt == "currency") {
+            return "¥" + BitableUtil.FormatGroupedDecimals(v, 2);
+        }
+        return NumText.Encode(v);
+    }
+
+    public static string FormatGroupedDecimals(double v, int dec) {
+        string raw = BitableUtil.FixedDecimals(v, dec);
+        if (raw.IndexOf("e", 0) >= 0 || raw.IndexOf("E", 0) >= 0) {
+            return raw;
+        }
+        bool neg = raw.Length > 0 && (raw[0] & 255) == 45;
+        int intStart = neg ? 1 : 0;
+        int dot = raw.IndexOf(".", intStart);
+        int intEnd = dot >= 0 ? dot : raw.Length;
+        int intLen = intEnd - intStart;
+        if (intLen <= 3) {
+            return raw;
+        }
+        StringBuilder sb = new StringBuilder();
+        if (neg) { sb.Append("-"); }
+        int firstGroup = intLen % 3;
+        if (firstGroup == 0) { firstGroup = 3; }
+        sb.Append(raw.Substring(intStart, firstGroup));
+        for (int i = intStart + firstGroup; i < intEnd; i = i + 3) {
+            sb.Append(",");
+            sb.Append(raw.Substring(i, 3));
+        }
+        if (dot >= 0) {
+            sb.Append(raw.Substring(dot, raw.Length - dot));
+        }
+        return sb.ToString();
+    }
+
+    public static string FixedDecimals(double v, int dec) {
+        double scale = 1.0;
+        for (int i = 0; i < dec; i = i + 1) { scale = scale * 10.0; }
+        double r = Math.Round(v * scale) / scale;
+        if (r == 0.0) { r = 0.0; }
+        string s = NumText.Encode(r);
+        if (dec <= 0 || s.IndexOf("e", 0) >= 0 || s.IndexOf("E", 0) >= 0) { return s; }
+        int dot = s.IndexOf(".", 0);
+        if (dot < 0) {
+            s = s + ".";
+            for (int i = 0; i < dec; i = i + 1) { s = s + "0"; }
+            return s;
+        }
+        int have = s.Length - dot - 1;
+        while (have < dec) {
+            s = s + "0";
+            have = have + 1;
+        }
+        return s;
+    }
+
+    public static int CompareStr(string a, string b) {
+        string sa = a == null ? "" : a;
+        string sb = b == null ? "" : b;
+        int na = sa.Length;
+        int nb = sb.Length;
+        int n = na < nb ? na : nb;
+        for (int i = 0; i < n; i = i + 1) {
+            int ca = sa[i] & 255;
+            int cb = sb[i] & 255;
+            if (ca < cb) { return 0 - 1; }
+            if (ca > cb) { return 1; }
+        }
+        if (na < nb) { return 0 - 1; }
+        if (na > nb) { return 1; }
+        return 0;
+    }
+}

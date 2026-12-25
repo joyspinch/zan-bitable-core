@@ -1,0 +1,13 @@
+using System;
+namespace Zan.Bitable.Core;
+
+// 视图形态。
+public enum ViewKind {
+    Grid = 0,
+    Kanban = 1,
+    Gallery = 2,
+    Form = 3,
+    Calendar = 4,
+    Gantt = 5,
+    Dashboard = 6
+}

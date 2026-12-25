@@ -1,0 +1,45 @@
+using System;
+using System.Collections.Generic;
+using Zan.Json;
+using Zan.Net.External;
+using Zan.Net.Http;
+using Zan.Net.Http.Client;
+namespace Zan.Bitable.Core;
+
+// 单条记录评论（挂在 BitableRecord.comments 上，支持协同与 .zbit 持久化）。
+public class BitableComment {
+    public string id;
+    public string author;
+    public string body;
+    public long createdAtMs;
+
+    public BitableComment(string id, string author, string body, long createdAtMs) {
+        this.id = id == null ? "" : id;
+        this.author = (author == null || author == "") ? "当前用户" : author;
+        this.body = body == null ? "" : body;
+        this.createdAtMs = createdAtMs > 0L ? createdAtMs : DateTime.UtcNow().ToUnixMilliseconds();
+    }
+
+    public BitableComment Clone() {
+        return new BitableComment(this.id, this.author, this.body, this.createdAtMs);
+    }
+
+    public void WriteJson(JsonWriter w) {
+        w.Obj()
+            .Set("id", this.id)
+            .Set("author", this.author)
+            .Set("body", this.body)
+            .Set("createdAtMs", this.createdAtMs)
+            .EndObj();
+    }
+
+    public static BitableComment FromDoc(JsonDoc doc, int slot) {
+        if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
+        return new BitableComment(
+            doc.Str(slot, "id", ""),
+            doc.Str(slot, "author", "当前用户"),
+            doc.Str(slot, "body", ""),
+            doc.Long(slot, "createdAtMs", 0L)
+        );
+    }
+}

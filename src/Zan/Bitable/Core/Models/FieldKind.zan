@@ -1,0 +1,26 @@
+using System;
+using System.Text;
+using Zan.Office.Core;
+using Zan.Xlsx;
+namespace Zan.Bitable.Core;
+
+// 多维表格字段类型。
+public enum FieldKind {
+    Text = 0,
+    Number = 1,
+    SingleSelect = 2,
+    MultiSelect = 3,
+    Checkbox = 4,
+    Date = 5,
+    Url = 6,
+    Formula = 7,
+    Person = 8,
+    Rating = 9,
+    Relation = 10,
+    Lookup = 11,
+    Rollup = 12,
+    Attachment = 13,
+    AutoNumber = 14,
+    CreatedTime = 15,
+    ModifiedTime = 16
+}

@@ -1,0 +1,15 @@
+using System;
+using Zan.Office.Core;
+using Zan.Xlsx;
+namespace Zan.Bitable.Core;
+
+// 视图查询结果。
+public class BitableQueryResult {
+    public List<int> recordIndices;
+    public List<BitableGroup> groups;
+
+    public BitableQueryResult() {
+        this.recordIndices = new List<int>();
+        this.groups = new List<BitableGroup>();
+    }
+}

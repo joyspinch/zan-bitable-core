@@ -1,0 +1,121 @@
+using System;
+using System.Text;
+using Zan.Xlsx;
+namespace Zan.Bitable.Core;
+
+// 公式求值结果值（内部动态标量）。
+public class BfVal {
+    public int kind;      // 0=Blank, 1=Number, 2=Text, 3=Bool, 4=Error
+    public double num;
+    public string text;
+    public bool flag;
+
+    public BfVal(int kind) {
+        this.kind = kind;
+        this.num = 0.0;
+        this.text = "";
+        this.flag = false;
+    }
+
+    public static BfVal Blank() { return new BfVal(0); }
+
+    public static BfVal Num(double v) {
+        if (v != v || v - v != 0.0) { return BfVal.Err("#NUM!"); }
+        BfVal r = new BfVal(1);
+        r.num = v;
+        return r;
+    }
+
+    public static BfVal Str(string s) {
+        BfVal r = new BfVal(2);
+        r.text = s == null ? "" : s;
+        return r;
+    }
+
+    public static BfVal Bool(bool b) {
+        BfVal r = new BfVal(3);
+        r.flag = b;
+        return r;
+    }
+
+    public static BfVal Err(string code) {
+        BfVal r = new BfVal(4);
+        r.text = (code == null || code == "") ? "#ERR!" : code;
+        return r;
+    }
+
+    public bool IsErr() { return this.kind == 4; }
+    public bool IsBlank() { return this.kind == 0; }
+
+    public double AsNum() {
+        if (this.kind == 1) { return this.num; }
+        if (this.kind == 3) { return this.flag ? 1.0 : 0.0; }
+        if (this.kind == 2 && this.text != "") {
+            double d = 0.0;
+            if (NumText.TryParse(this.text, out d)) { return d; }
+        }
+        return 0.0;
+    }
+
+    public bool AsBool() {
+        if (this.kind == 3) { return this.flag; }
+        if (this.kind == 1) { return this.num != 0.0; }
+        if (this.kind == 2) {
+            string lo = this.text.Trim().ToLower();
+            return lo != "" && lo != "false" && lo != "0";
+        }
+        return false;
+    }
+
+    public string AsStr() {
+        if (this.kind == 0) { return ""; }
+        if (this.kind == 1) { return NumText.Encode(this.num); }
+        if (this.kind == 3) { return this.flag ? "true" : "false"; }
+        return this.text;
+    }
+
+    public CellData ToCellData() {
+        if (this.kind == 4) { return CellData.FromError(this.text); }
+        if (this.kind == 0) { return CellData.Empty(); }
+        if (this.kind == 1) {
+            CellData cd = CellData.FromNumber(this.num);
+            cd.text = "";
+            cd.resultKind = 1;
+            return cd;
+        }
+        if (this.kind == 3) {
+            CellData cd = CellData.FromBool(this.flag);
+            cd.text = this.flag ? "true" : "false";
+            cd.resultKind = 3;
+            return cd;
+        }
+        if (this.text == null || this.text == "") { return CellData.Empty(); }
+        CellData ts = CellData.FromText(this.text);
+        ts.resultKind = 2;
+        return ts;
+    }
+
+    public static BfVal FromCell(FieldDef f, CellData cd) {
+        if (cd == null) { return BfVal.Blank(); }
+        if (cd.err != null && cd.err != "") { return BfVal.Err(cd.err); }
+        if (!cd.hasValue) {
+            if (f != null && f.kind == FieldKind.Checkbox) { return BfVal.Bool(false); }
+            return BfVal.Blank();
+        }
+        if (f == null) { return BfVal.Str(cd.text); }
+        if (f.kind == FieldKind.Number || f.kind == FieldKind.Rating || f.kind == FieldKind.AutoNumber) {
+            return BfVal.Num(cd.number);
+        }
+        if (f.kind == FieldKind.Checkbox) {
+            return BfVal.Bool(cd.flag);
+        }
+        if (f.kind == FieldKind.Formula || f.kind == FieldKind.Rollup) {
+            if (cd.resultKind == 1) { return BfVal.Num(cd.number); }
+            if (cd.resultKind == 3) { return BfVal.Bool(cd.flag); }
+            if (cd.resultKind == 2) { return BfVal.Str(cd.text); }
+            if (cd.text == "") { return BfVal.Num(cd.number); }
+            return BfVal.Str(cd.text);
+        }
+        return BfVal.Str(cd.DisplayText(f));
+    }
+}

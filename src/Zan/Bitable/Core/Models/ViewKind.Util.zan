@@ -1,0 +1,24 @@
+using System;
+namespace Zan.Bitable.Core;
+
+public static class ViewKindUtil {
+    public static ViewKind FromInt(int v) {
+        if (v == 1) { return ViewKind.Kanban; }
+        if (v == 2) { return ViewKind.Gallery; }
+        if (v == 3) { return ViewKind.Form; }
+        if (v == 4) { return ViewKind.Calendar; }
+        if (v == 5) { return ViewKind.Gantt; }
+        if (v == 6) { return ViewKind.Dashboard; }
+        return ViewKind.Grid;
+    }
+
+    public static string Label(ViewKind k) {
+        if (k == ViewKind.Kanban) { return "看板视图"; }
+        if (k == ViewKind.Gallery) { return "画廊视图"; }
+        if (k == ViewKind.Form) { return "表单视图"; }
+        if (k == ViewKind.Calendar) { return "日历视图"; }
+        if (k == ViewKind.Gantt) { return "甘特视图"; }
+        if (k == ViewKind.Dashboard) { return "仪表盘"; }
+        return "表格视图";
+    }
+}

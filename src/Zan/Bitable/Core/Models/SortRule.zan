@@ -1,0 +1,16 @@
+using System;
+namespace Zan.Bitable.Core;
+
+public class SortRule {
+    public string fieldId;
+    public bool descending;
+
+    public SortRule(string fieldId, bool descending) {
+        this.fieldId = fieldId == null ? "" : fieldId;
+        this.descending = descending;
+    }
+
+    public SortRule Clone() {
+        return new SortRule(this.fieldId, this.descending);
+    }
+}

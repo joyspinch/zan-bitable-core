@@ -1,0 +1,142 @@
+using System;
+using System.Text;
+using Zan.Xlsx;
+namespace Zan.Bitable.Core;
+
+// 编译后的公式 AST 节点（单向树结构，无回指，零 ARC 环，跨行复用零重复解析）。
+public class BfExpr {
+    public int kind;       // 0=Blank, 1=Lit, 2=FieldRef, 3=Unary, 4=Binary, 5=Call
+    public int op;         // Unary: 1=Neg,2=Pos,3=Not; Binary: 1=Or,2=And,3=Eq,4=Neq,5=Gte,6=Lte,7=Gt,8=Lt,9=Add,10=Sub,11=Mul,12=Div,13=Mod
+    public BfVal lit;
+    public string name;    // FieldRef 字段名 或 Call 函数名（已大写）
+    public BfExpr left;
+    public BfExpr right;
+    public List<BfExpr> args;
+
+    public BfExpr(int kind) {
+        this.kind = kind;
+        this.op = 0;
+        this.lit = null;
+        this.name = "";
+        this.left = null;
+        this.right = null;
+        this.args = null;
+    }
+
+    public static BfExpr Blank() { return new BfExpr(0); }
+
+    public static BfExpr Lit(BfVal v) {
+        BfExpr e = new BfExpr(1);
+        e.lit = v;
+        return e;
+    }
+
+    public static BfExpr FieldRef(string fname) {
+        BfExpr e = new BfExpr(2);
+        e.name = fname == null ? "" : fname;
+        return e;
+    }
+
+    public static BfExpr Unary(int op, BfExpr inner) {
+        BfExpr e = new BfExpr(3);
+        e.op = op;
+        e.left = inner;
+        return e;
+    }
+
+    public static BfExpr Binary(int op, BfExpr l, BfExpr r) {
+        BfExpr e = new BfExpr(4);
+        e.op = op;
+        e.left = l;
+        e.right = r;
+        return e;
+    }
+
+    public static BfExpr Call(string funcName, List<BfExpr> args) {
+        BfExpr e = new BfExpr(5);
+        e.name = funcName == null ? "" : funcName;
+        e.args = args;
+        return e;
+    }
+
+    public BfVal Eval(BitableTable tbl, BitableRecord rec) {
+        if (this.kind == 0) { return BfVal.Blank(); }
+        if (this.kind == 1) { return this.lit != null ? this.lit : BfVal.Blank(); }
+        if (this.kind == 2) {
+            if (tbl == null || rec == null) { return BfVal.Err("#REF!"); }
+            FieldDef f = tbl.FindFieldByName(this.name);
+            if (f == null) { return BfVal.Err("#FIELD!"); }
+            CellData cd = rec.GetCell(f.id);
+            return BfVal.FromCell(f, cd);
+        }
+        if (this.kind == 3) {
+            BfVal inner = this.left != null ? this.left.Eval(tbl, rec) : BfVal.Err("#SYNTAX!");
+            if (inner.IsErr()) { return inner; }
+            if (this.op == 1) { return BfVal.Num(0.0 - inner.AsNum()); }
+            if (this.op == 2) { return inner; }
+            return BfVal.Bool(!inner.AsBool());
+        }
+        if (this.kind == 4) {
+            BfVal lv = this.left != null ? this.left.Eval(tbl, rec) : BfVal.Err("#SYNTAX!");
+            if (lv.IsErr()) { return lv; }
+            // 逻辑或/与按短路语义求值：避免 FALSE && (1/0) 触发除零错误。
+            if (this.op == 1) {
+                if (lv.AsBool()) { return BfVal.Bool(true); }
+                BfVal rvOr = this.right != null ? this.right.Eval(tbl, rec) : BfVal.Err("#SYNTAX!");
+                if (rvOr.IsErr()) { return rvOr; }
+                return BfVal.Bool(rvOr.AsBool());
+            }
+            if (this.op == 2) {
+                if (!lv.AsBool()) { return BfVal.Bool(false); }
+                BfVal rvAnd = this.right != null ? this.right.Eval(tbl, rec) : BfVal.Err("#SYNTAX!");
+                if (rvAnd.IsErr()) { return rvAnd; }
+                return BfVal.Bool(rvAnd.AsBool());
+            }
+            BfVal rv = this.right != null ? this.right.Eval(tbl, rec) : BfVal.Err("#SYNTAX!");
+            if (rv.IsErr()) { return rv; }
+            if (this.op >= 3 && this.op <= 8) {
+                return BfVal.Bool(BitableFormulaParser.CompareValues(lv, rv, this.op - 2));
+            }
+            if (this.op == 9) {
+                if (lv.kind == 2 || rv.kind == 2) {
+                    string ls = lv.AsStr();
+                    string rs = rv.AsStr();
+                    if (ls.Length + rs.Length > 65536) { return BfVal.Err("#VALUE!"); }
+                    return BfVal.Str(ls + rs);
+                }
+                return BfVal.Num(lv.AsNum() + rv.AsNum());
+            }
+            if (this.op == 10) { return BfVal.Num(lv.AsNum() - rv.AsNum()); }
+            if (this.op == 11) { return BfVal.Num(lv.AsNum() * rv.AsNum()); }
+            if (this.op == 12) {
+                double den = rv.AsNum();
+                if (den == 0.0) { return BfVal.Err("#DIV/0!"); }
+                return BfVal.Num(lv.AsNum() / den);
+            }
+            if (this.op == 13) {
+                double den = rv.AsNum();
+                if (den == 0.0) { return BfVal.Err("#DIV/0!"); }
+                return BfVal.Num(lv.AsNum() % den);
+            }
+            return BfVal.Err("#SYNTAX!");
+        }
+        if (this.kind == 5) {
+            List<BfVal> vals = new List<BfVal>();
+            if (this.args != null) {
+                // IF 惰性分支求值，避免未选中分支除零报错
+                if (this.name == "IF" && this.args.Count >= 2) {
+                    BfVal cond = this.args[0].Eval(tbl, rec);
+                    if (cond.IsErr()) { return cond; }
+                    if (cond.AsBool()) { return this.args[1].Eval(tbl, rec); }
+                    if (this.args.Count >= 3) { return this.args[2].Eval(tbl, rec); }
+                    return BfVal.Blank();
+                }
+                for (int i = 0; i < this.args.Count; i = i + 1) {
+                    vals.Add(this.args[i].Eval(tbl, rec));
+                }
+            }
+            return BitableFormulaParser.CallFunc(this.name, vals);
+        }
+        return BfVal.Err("#SYNTAX!");
+    }
+}

@@ -1,0 +1,37 @@
+using System;
+using System.Text;
+using Zan.Office.Core;
+using Zan.Xlsx;
+namespace Zan.Bitable.Core;
+
+// 单选/多选选项定义。
+public class SelectOption {
+    public string id;
+    public string name;
+    public Argb color;
+
+    public SelectOption(string id, string name, Argb color) {
+        this.id = id == null ? "" : id;
+        this.name = name == null ? "" : name;
+        this.color = color;
+    }
+
+    public SelectOption Clone() {
+        return new SelectOption(this.id, this.name, this.color);
+    }
+
+    // 商用级胶囊标签配色盘（高可读低刺眼）。
+    public static Argb PresetColor(int idx) {
+        int m = idx;
+        if (m < 0) { m = 0 - m; }
+        m = m % 8;
+        if (m == 0) { return Argb.FromRgb(59, 130, 246); }   // 蓝
+        if (m == 1) { return Argb.FromRgb(16, 185, 129); }   // 翠绿
+        if (m == 2) { return Argb.FromRgb(245, 158, 11); }   // 琥珀
+        if (m == 3) { return Argb.FromRgb(239, 68, 68); }    // 珊瑚红
+        if (m == 4) { return Argb.FromRgb(139, 92, 246); }   // 紫罗兰
+        if (m == 5) { return Argb.FromRgb(236, 72, 153); }   // 玫红
+        if (m == 6) { return Argb.FromRgb(20, 184, 166); }   // 青绿
+        return Argb.FromRgb(100, 116, 139);                  // 岩灰
+    }
+}

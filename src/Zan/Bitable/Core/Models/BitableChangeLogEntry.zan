@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using Zan.Json;
+using Zan.Net.External;
+using Zan.Net.Http;
+using Zan.Net.Http.Client;
+namespace Zan.Bitable.Core;
+
+// 字段变更审计日志（记录字段名、旧值 -> 新值、操作人与时间戳）。
+public class BitableChangeLogEntry {
+    public string id;
+    public string fieldId;
+    public string fieldName;
+    public string oldValue;
+    public string newValue;
+    public string actor;
+    public long timestampMs;
+
+    public BitableChangeLogEntry(
+        string id, string fieldId, string fieldName,
+        string oldValue, string newValue, string actor, long timestampMs
+    ) {
+        this.id = id == null ? "" : id;
+        this.fieldId = fieldId == null ? "" : fieldId;
+        this.fieldName = fieldName == null ? "" : fieldName;
+        this.oldValue = oldValue == null ? "" : oldValue;
+        this.newValue = newValue == null ? "" : newValue;
+        this.actor = (actor == null || actor == "") ? "用户" : actor;
+        this.timestampMs = timestampMs > 0L ? timestampMs : DateTime.UtcNow().ToUnixMilliseconds();
+    }
+
+    public BitableChangeLogEntry Clone() {
+        return new BitableChangeLogEntry(
+            this.id, this.fieldId, this.fieldName,
+            this.oldValue, this.newValue, this.actor, this.timestampMs
+        );
+    }
+
+    public void WriteJson(JsonWriter w) {
+        w.Obj()
+            .Set("id", this.id)
+            .Set("fieldId", this.fieldId)
+            .Set("fieldName", this.fieldName)
+            .Set("oldValue", this.oldValue)
+            .Set("newValue", this.newValue)
+            .Set("actor", this.actor)
+            .Set("timestampMs", this.timestampMs)
+            .EndObj();
+    }
+
+    public static BitableChangeLogEntry FromDoc(JsonDoc doc, int slot) {
+        if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
+        return new BitableChangeLogEntry(
+            doc.Str(slot, "id", ""),
+            doc.Str(slot, "fieldId", ""),
+            doc.Str(slot, "fieldName", ""),
+            doc.Str(slot, "oldValue", ""),
+            doc.Str(slot, "newValue", ""),
+            doc.Str(slot, "actor", "用户"),
+            doc.Long(slot, "timestampMs", 0L)
+        );
+    }
+}

@@ -1,0 +1,321 @@
+using System;
+namespace Zan.Bitable.Core;
+
+// 数据表：字段模式 + 记录集合 + 视图集合。
+public class BitableTable {
+    public string id;
+    public string name;
+    public List<FieldDef> fields;
+    public List<BitableRecord> records;
+    public List<BitableView> views;
+    public string activeViewId;
+    public int nextFieldSeq;
+    public int nextRecordSeq;
+    public int nextViewSeq;
+    public int nextAutoNumberSeq;
+    // 公式字段拓扑排序缓存（模式指纹变化时自动失效，零 ARC 环）。
+    public string formulaTopoSig;
+    public long formulaTopoHash;
+    public int formulaTopoFieldCount;
+    public List<int> formulaTopoOrder;
+    public List<int> formulaCycleIndices;
+
+    private Dictionary<string, FieldDef> fieldById;
+    private Dictionary<string, FieldDef> fieldByName;
+    private Dictionary<string, BitableRecord> recordById;
+
+    public BitableTable(string id, string name) {
+        this.id = id == null ? "tbl_1" : id;
+        this.name = name == null ? "数据表" : name;
+        this.fields = new List<FieldDef>();
+        this.records = new List<BitableRecord>();
+        this.views = new List<BitableView>();
+        this.activeViewId = "";
+        this.nextFieldSeq = 1;
+        this.nextRecordSeq = 1;
+        this.nextViewSeq = 1;
+        this.nextAutoNumberSeq = 1;
+        this.formulaTopoSig = "";
+        this.formulaTopoHash = 0L;
+        this.formulaTopoFieldCount = -1;
+        this.formulaTopoOrder = null;
+        this.formulaCycleIndices = null;
+        this.fieldById = new Dictionary<string, FieldDef>();
+        this.fieldByName = new Dictionary<string, FieldDef>();
+        this.recordById = new Dictionary<string, BitableRecord>();
+    }
+
+    public void RebuildIndexes() {
+        this.fieldById.Clear();
+        this.fieldByName.Clear();
+        for (int i = 0; i < this.fields.Count; i = i + 1) {
+            FieldDef f = this.fields[i];
+            this.fieldById[f.id] = f;
+            this.fieldByName[f.name] = f;
+        }
+        this.recordById.Clear();
+        for (int i = 0; i < this.records.Count; i = i + 1) {
+            BitableRecord r = this.records[i];
+            this.recordById[r.id] = r;
+        }
+    }
+
+    public FieldDef GetField(string fieldId) {
+        if (fieldId == null) { return null; }
+        FieldDef f = null;
+        if (this.fieldById.TryGetValue(fieldId, out f)) { return f; }
+        return null;
+    }
+
+    public FieldDef FindFieldByName(string name) {
+        if (name == null) { return null; }
+        FieldDef f = null;
+        if (this.fieldByName.TryGetValue(name, out f)) { return f; }
+        return null;
+    }
+
+    public BitableRecord GetRecord(string recordId) {
+        if (recordId == null) { return null; }
+        BitableRecord r = null;
+        if (this.recordById.TryGetValue(recordId, out r)) { return r; }
+        return null;
+    }
+
+    public int IndexOfRecord(string recordId) {
+        for (int i = 0; i < this.records.Count; i = i + 1) {
+            if (this.records[i].id == recordId) { return i; }
+        }
+        return 0 - 1;
+    }
+
+    public FieldDef AddField(string name, FieldKind kind) {
+        string clean = (name == null || name.Trim() == "") ? ("字段 " + this.nextFieldSeq.ToString()) : name.Trim();
+        // 避免重名
+        string unique = clean;
+        int suffix = 2;
+        while (this.fieldByName.ContainsKey(unique)) {
+            unique = clean + " " + suffix.ToString();
+            suffix = suffix + 1;
+        }
+        string fid = "fld_" + this.nextFieldSeq.ToString();
+        this.nextFieldSeq = this.nextFieldSeq + 1;
+        FieldDef f = new FieldDef(fid, unique, kind);
+        this.fields.Add(f);
+        this.fieldById[f.id] = f;
+        this.fieldByName[f.name] = f;
+        if (FieldKindUtil.IsSystemField(kind)) {
+            this.RefreshSystemFields();
+        }
+        return f;
+    }
+
+    public bool RenameField(string fieldId, string newName) {
+        if (newName == null || newName.Trim() == "") { return false; }
+        string clean = newName.Trim();
+        FieldDef f = this.GetField(fieldId);
+        if (f == null) { return false; }
+        if (f.name == clean) { return true; }
+        if (this.fieldByName.ContainsKey(clean)) { return false; }
+        string oldName = f.name;
+        this.fieldByName.Remove(oldName);
+        f.name = clean;
+        this.fieldByName[clean] = f;
+        for (int i = 0; i < this.fields.Count; i = i + 1) {
+            FieldDef ff = this.fields[i];
+            if (ff.kind == FieldKind.Formula && ff.formula != "") {
+                ff.formula = BitableFormulaEngine.ReplaceFieldRef(ff.formula, oldName, clean);
+            }
+        }
+        BitableFormulaEngine.RecalcAll(this);
+        return true;
+    }
+
+    public bool RemoveField(string fieldId) {
+        if (this.fields.Count <= 1) { return false; }
+        for (int i = 0; i < this.fields.Count; i = i + 1) {
+            if (this.fields[i].id == fieldId) {
+                FieldDef f = this.fields[i];
+                this.fields.RemoveAt(i);
+                this.fieldById.Remove(f.id);
+                this.fieldByName.Remove(f.name);
+                for (int r = 0; r < this.records.Count; r = r + 1) {
+                    this.records[r].cells.Remove(fieldId);
+                }
+                for (int vi = 0; vi < this.views.Count; vi = vi + 1) {
+                    BitableView v = this.views[vi];
+                    for (int k = v.filters.Count - 1; k >= 0; k = k - 1) {
+                        if (v.filters[k].fieldId == fieldId) { v.filters.RemoveAt(k); }
+                    }
+                    for (int k = v.sorts.Count - 1; k >= 0; k = k - 1) {
+                        if (v.sorts[k].fieldId == fieldId) { v.sorts.RemoveAt(k); }
+                    }
+                    if (v.groupByFieldId == fieldId) { v.groupByFieldId = ""; }
+                    if (v.kanbanFieldId == fieldId) { v.kanbanFieldId = ""; }
+                    for (int k = v.hiddenFieldIds.Count - 1; k >= 0; k = k - 1) {
+                        if (v.hiddenFieldIds[k] == fieldId) { v.hiddenFieldIds.RemoveAt(k); }
+                    }
+                    if (v.summaryModes.ContainsKey(fieldId)) {
+                        v.summaryModes.Remove(fieldId);
+                    }
+                }
+                BitableFormulaEngine.RecalcAll(this);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public BitableRecord AddRecord() {
+        string rid = "rec_" + this.nextRecordSeq.ToString();
+        this.nextRecordSeq = this.nextRecordSeq + 1;
+        BitableRecord rec = new BitableRecord(rid);
+        long nowMs = DateTime.UtcNow().ToUnixMilliseconds();
+        rec.createdAtMs = nowMs;
+        rec.updatedAtMs = nowMs;
+        this.records.Add(rec);
+        this.recordById[rid] = rec;
+        this.RefreshSystemFieldsForRecord(rec);
+        return rec;
+    }
+
+    public void RefreshSystemFieldsForRecord(BitableRecord rec) {
+        if (rec == null) { return; }
+        long prevUpd = rec.updatedAtMs;
+        for (int i = 0; i < this.fields.Count; i = i + 1) {
+            FieldDef f = this.fields[i];
+            if (f.kind == FieldKind.AutoNumber) {
+                CellData cur = rec.GetCell(f.id);
+                if (cur == null || !cur.hasValue) {
+                    int num = this.nextAutoNumberSeq;
+                    this.nextAutoNumberSeq = this.nextAutoNumberSeq + 1;
+                    rec.SetCell(f.id, CellData.FromNumber((double)num));
+                }
+            } else if (f.kind == FieldKind.CreatedTime) {
+                string ts = BitableUtil.FormatTimestampMs(rec.createdAtMs);
+                rec.SetCell(f.id, CellData.FromText(ts));
+            } else if (f.kind == FieldKind.ModifiedTime) {
+                string ts = BitableUtil.FormatTimestampMs(prevUpd > 0L ? prevUpd : rec.createdAtMs);
+                rec.SetCell(f.id, CellData.FromText(ts));
+            }
+        }
+        rec.updatedAtMs = prevUpd;
+    }
+
+    public void RefreshSystemFields() {
+        for (int r = 0; r < this.records.Count; r = r + 1) {
+            this.RefreshSystemFieldsForRecord(this.records[r]);
+        }
+    }
+
+    public bool DeleteRecord(string recordId) {
+        for (int i = 0; i < this.records.Count; i = i + 1) {
+            if (this.records[i].id == recordId) {
+                this.records.RemoveAt(i);
+                this.recordById.Remove(recordId);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void InsertRecordAt(int index, BitableRecord rec) {
+        if (rec == null) { return; }
+        int pos = index;
+        if (pos < 0) { pos = 0; }
+        if (pos > this.records.Count) { pos = this.records.Count; }
+        this.records.Insert(pos, rec);
+        this.recordById[rec.id] = rec;
+    }
+
+    public bool HasRelationFields() {
+        for (int i = 0; i < this.fields.Count; i = i + 1) {
+            FieldKind k = this.fields[i].kind;
+            if (k == FieldKind.Relation || k == FieldKind.Lookup || k == FieldKind.Rollup) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public BitableView AddView(string name, ViewKind kind) {
+        string vid = "viw_" + this.nextViewSeq.ToString();
+        this.nextViewSeq = this.nextViewSeq + 1;
+        string clean = (name == null || name.Trim() == "") ? ViewKindUtil.Label(kind) : name.Trim();
+        BitableView v = new BitableView(vid, clean, kind);
+        this.views.Add(v);
+        if (this.activeViewId == "") { this.activeViewId = vid; }
+        return v;
+    }
+
+    public BitableView ActiveView() {
+        for (int i = 0; i < this.views.Count; i = i + 1) {
+            if (this.views[i].id == this.activeViewId) { return this.views[i]; }
+        }
+        if (this.views.Count > 0) {
+            this.activeViewId = this.views[0].id;
+            return this.views[0];
+        }
+        return null;
+    }
+
+    public bool RemoveView(string viewId) {
+        if (this.views.Count <= 1) { return false; }
+        for (int i = 0; i < this.views.Count; i = i + 1) {
+            if (this.views[i].id == viewId) {
+                this.views.RemoveAt(i);
+                if (this.activeViewId == viewId && this.views.Count > 0) {
+                    this.activeViewId = this.views[0].id;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public bool RenameView(string viewId, string newName) {
+        if (newName == null || newName.Trim() == "") { return false; }
+        string clean = newName.Trim();
+        for (int i = 0; i < this.views.Count; i = i + 1) {
+            if (this.views[i].id == viewId) {
+                this.views[i].name = clean;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public BitableView DuplicateView(string viewId) {
+        for (int i = 0; i < this.views.Count; i = i + 1) {
+            if (this.views[i].id == viewId) {
+                BitableView copy = this.views[i].Clone();
+                copy.id = "viw_" + this.nextViewSeq.ToString();
+                this.nextViewSeq = this.nextViewSeq + 1;
+                copy.name = copy.name + " 副本";
+                this.views.Insert(i + 1, copy);
+                this.activeViewId = copy.id;
+                return copy;
+            }
+        }
+        return null;
+    }
+
+    public BitableTable Clone() {
+        BitableTable t = new BitableTable(this.id, this.name);
+        t.activeViewId = this.activeViewId;
+        t.nextFieldSeq = this.nextFieldSeq;
+        t.nextRecordSeq = this.nextRecordSeq;
+        t.nextViewSeq = this.nextViewSeq;
+        t.nextAutoNumberSeq = this.nextAutoNumberSeq;
+        for (int i = 0; i < this.fields.Count; i = i + 1) {
+            t.fields.Add(this.fields[i].Clone());
+        }
+        for (int i = 0; i < this.records.Count; i = i + 1) {
+            t.records.Add(this.records[i].Clone());
+        }
+        for (int i = 0; i < this.views.Count; i = i + 1) {
+            t.views.Add(this.views[i].Clone());
+        }
+        t.RebuildIndexes();
+        return t;
+    }
+}

@@ -4,33 +4,6 @@ using Zan.Xlsx;
 
 namespace Zan.Bitable.Core;
 
-// 查询分组。
-public class BitableGroup {
-    public string key;
-    public string label;
-    public Argb color;
-    public bool hasColor;
-    public List<int> recordIndices;
-
-    public BitableGroup(string key, string label, Argb color, bool hasColor) {
-        this.key = key == null ? "" : key;
-        this.label = label == null ? "未分类" : label;
-        this.color = color;
-        this.hasColor = hasColor;
-        this.recordIndices = new List<int>();
-    }
-}
-
-// 视图查询结果。
-public class BitableQueryResult {
-    public List<int> recordIndices;
-    public List<BitableGroup> groups;
-
-    public BitableQueryResult() {
-        this.recordIndices = new List<int>();
-        this.groups = new List<BitableGroup>();
-    }
-}
 
 // 视图查询与聚合引擎：筛选 + 多字段排序（O(N log N) 稳定归并）+ 分组 + 统计汇总。
 public static class BitableQuery {
