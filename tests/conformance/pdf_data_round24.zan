@@ -143,9 +143,10 @@ class Program {
         Console.WriteLine("pdf_img_guards=" + (rgbOk && rgbBigRejected && rgbNanRejected && cropBadRejected && rotNanRejected ? "ok" : "fail"));
 
         // 2. PdfTtfFontData 畸形 loca / cmap Format 4 校验
-        string badLocaPath = "/tmp/zan_r24_bad_loca.ttf";
-        string badCmapPath = "/tmp/zan_r24_bad_cmap4.ttf";
-        string goodTtfPath = "/tmp/zan_r24_good.ttf";
+        Directory.CreateDirectory("build/_probe");
+        string badLocaPath = "build/_probe/zan_r24_bad_loca.ttf";
+        string badCmapPath = "build/_probe/zan_r24_bad_cmap4.ttf";
+        string goodTtfPath = "build/_probe/zan_r24_good.ttf";
         File.WriteAllBytes(badLocaPath, Program.BuildSyntheticTtf(true, false));
         File.WriteAllBytes(badCmapPath, Program.BuildSyntheticTtf(false, true));
         File.WriteAllBytes(goodTtfPath, Program.BuildSyntheticTtf(false, false));
