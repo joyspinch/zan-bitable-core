@@ -39,7 +39,7 @@ public static class BitableXlsxBridge {
     public static Workbook ExportViewToWorkbook(BitableTable tbl, BitableView view) {
         Workbook wb = new Workbook();
         if (tbl == null) { return wb; }
-        Sheet sheet = wb.SheetAt(0);
+        Sheet? sheet = wb.SheetAt(0);
         if (sheet != null) {
             wb.RenameSheet(sheet.id, BitableXlsxBridge.SafeSheetName(tbl.name, 0));
             BitableXlsxBridge.WriteViewToSheet(wb, sheet, tbl, view);
@@ -146,7 +146,7 @@ public static class BitableXlsxBridge {
             return b;
         }
         for (int si = 0; si < wb.SheetCount; si = si + 1) {
-            Sheet sheet = wb.SheetAt(si);
+            Sheet? sheet = wb.SheetAt(si);
             if (sheet == null) { continue; }
             BitableTable tbl = b.AddTable(sheet.name);
             // 按稀疏行表收集非空行与有数据的列，避免远端单格（如 XFD1048576）触发百亿级全表空扫。
@@ -156,7 +156,7 @@ public static class BitableXlsxBridge {
             if (sheet.rows != null) {
                 foreach (int rKey in sheet.rows) {
                     if (rKey < 0) { continue; }
-                    Row rw = sheet.GetRow(rKey);
+                    Row? rw = sheet.GetRow(rKey);
                     if (rw == null) { continue; }
                     List<int> cks = rw.ColumnIndexes();
                     bool anyCell = false;
@@ -336,7 +336,7 @@ public static class BitableXlsxBridge {
 
     private static bool IsExcelDateCell(Workbook wb, Sheet sheet, int row, int col) {
         if (wb == null || wb.styles == null || sheet == null) { return false; }
-        Cell c = sheet.GetCell(row, col);
+        Cell? c = sheet.GetCell(row, col);
         if (c == null || c.styleId <= 0) { return false; }
         CellStyle st = wb.styles.Get(c.styleId);
         if (st == null || st.numberFormat == null || st.numberFormat == "") { return false; }
@@ -494,7 +494,7 @@ public static class BitableXlsxBridge {
         }
         Workbook wb = BitableXlsxBridge.ExportBaseToWorkbook(b);
         XlsxWriter wr = new XlsxWriter();
-        byte[] bytes = wr.Save(wb);
+        byte[]? bytes = wr.Save(wb);
         if (bytes == null) {
             error = wr.error;
             return false;
@@ -514,7 +514,7 @@ public static class BitableXlsxBridge {
         }
         Workbook wb = BitableXlsxBridge.ExportViewToWorkbook(tbl, view);
         XlsxWriter wr = new XlsxWriter();
-        byte[] bytes = wr.Save(wb);
+        byte[]? bytes = wr.Save(wb);
         if (bytes == null) {
             error = wr.error;
             return false;
@@ -537,7 +537,7 @@ public static class BitableXlsxBridge {
                 }
             }
             XlsxReader rd = new XlsxReader();
-            Workbook wb = rd.Load(File.ReadAllBytes(path));
+            Workbook? wb = rd.Load(File.ReadAllBytes(path));
             if (wb == null) {
                 error = rd.error;
                 return null;
