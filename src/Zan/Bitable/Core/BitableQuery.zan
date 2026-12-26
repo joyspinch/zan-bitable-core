@@ -7,7 +7,7 @@ namespace Zan.Bitable.Core;
 
 // 视图查询与聚合引擎：筛选 + 多字段排序（O(N log N) 稳定归并）+ 分组 + 统计汇总。
 public static class BitableQuery {
-    public static BitableQueryResult Evaluate(BitableTable tbl, BitableView view) {
+    public static BitableQueryResult Evaluate(BitableTable tbl, BitableView? view) {
         BitableQueryResult res = new BitableQueryResult();
         if (tbl == null) { return res; }
         int recCount = tbl.records.Count;
@@ -18,15 +18,16 @@ public static class BitableQuery {
             }
         } else {
             int fCnt = view.filters.Count;
-            FieldDef[] fDefs = new FieldDef[fCnt];
+            FieldDef?[] fDefs = new FieldDef?[fCnt];
             string[] fLower = new string[fCnt];
             double[] fNum = new double[fCnt];
             bool[] fHasNum = new bool[fCnt];
-            List<string>[] fTags = new List<string>[fCnt];
+            List<string>?[] fTags = new List<string>?[fCnt];
             for (int fi = 0; fi < fCnt; fi = fi + 1) {
                 FilterRule rule = view.filters[fi];
                 if (rule != null) {
-                    fDefs[fi] = tbl.GetField(rule.fieldId);
+                    FieldDef? fd = tbl.GetField(rule.fieldId);
+                    fDefs[fi] = fd;
                     string val = rule.value == null ? "" : rule.value;
                     if (rule.op == FilterOp.Contains || rule.op == FilterOp.NotContains) {
                         fLower[fi] = val.ToLower();
@@ -39,7 +40,7 @@ public static class BitableQuery {
                         fHasNum[fi] = true;
                     }
                     if (rule.op == FilterOp.HasAnyOf || rule.op == FilterOp.HasAllOf
-                        || (fDefs[fi] != null && fDefs[fi].kind == FieldKind.MultiSelect
+                        || (fd != null && fd.kind == FieldKind.MultiSelect
                             && (rule.op == FilterOp.Equals || rule.op == FilterOp.NotEquals))) {
                         fTags[fi] = BitableQuery.NormalizeTagList(BitableUtil.SplitTags(val));
                     }
@@ -57,23 +58,23 @@ public static class BitableQuery {
         // 2) 稳定排序（自底向上迭代归并排序 O(N log N)，小数据集走插入排序）
         if (view != null && view.sorts.Count > 0 && res.recordIndices.Count > 1) {
             int sCnt = view.sorts.Count;
-            FieldDef[] sFields = new FieldDef[sCnt];
+            FieldDef?[] sFields = new FieldDef?[sCnt];
             for (int si = 0; si < sCnt; si = si + 1) {
                 sFields[si] = tbl.GetField(view.sorts[si].fieldId);
             }
             BitableQuery.StableMergeSort(tbl.records, res.recordIndices, view.sorts, sFields);
         }
         // 3) 分组（看板视图与 BitableKanbanView.ResolveGroupField 同口径：kanbanFieldId -> groupByFieldId -> 首个单选 -> 首列）
-        FieldDef gf = BitableQuery.ResolveGroupField(tbl, view);
+        FieldDef? gf = BitableQuery.ResolveGroupField(tbl, view);
         if (gf != null) {
             BitableQuery.BuildGroups(tbl, gf, res.recordIndices, res.groups);
         }
         return res;
     }
 
-    private static FieldDef ResolveGroupField(BitableTable tbl, BitableView view) {
+    private static FieldDef? ResolveGroupField(BitableTable tbl, BitableView? view) {
         if (tbl == null || view == null) { return null; }
-        FieldDef gf = null;
+        FieldDef? gf = null;
         if (view.kind == ViewKind.Kanban) {
             if (view.kanbanFieldId != "") { gf = tbl.GetField(view.kanbanFieldId); }
             if (gf == null && view.groupByFieldId != "") { gf = tbl.GetField(view.groupByFieldId); }
@@ -95,7 +96,7 @@ public static class BitableQuery {
     }
 
     // 在既有排序结果上执行全文搜索过滤与重组（避免克隆整张表）。
-    public static BitableQueryResult FilterBySearch(BitableTable tbl, BitableView view,
+    public static BitableQueryResult FilterBySearch(BitableTable tbl, BitableView? view,
         BitableQueryResult baseQr, string rawQuery) {
         if (tbl == null || baseQr == null) { return baseQr; }
         if (rawQuery == null || rawQuery.Trim() == "") { return baseQr; }
@@ -110,7 +111,7 @@ public static class BitableQuery {
             for (int fi = 0; fi < fCnt; fi = fi + 1) {
                 FieldDef f = tbl.fields[fi];
                 if (f.hidden || (view != null && view.IsFieldHidden(f.id))) { continue; }
-                CellData cd = rec.GetCell(f.id);
+                CellData? cd = rec.GetCell(f.id);
                 if (cd != null && cd.DisplayText(f).ToLower().IndexOf(needle, 0) >= 0) {
                     hit = true;
                     break;
@@ -118,7 +119,7 @@ public static class BitableQuery {
             }
             if (hit) { res.recordIndices.Add(ri); }
         }
-        FieldDef gf = BitableQuery.ResolveGroupField(tbl, view);
+        FieldDef? gf = BitableQuery.ResolveGroupField(tbl, view);
         if (gf != null) {
             BitableQuery.BuildGroups(tbl, gf, res.recordIndices, res.groups);
         }
@@ -126,7 +127,7 @@ public static class BitableQuery {
     }
 
     private static void StableMergeSort(List<BitableRecord> records, List<int> indices,
-        List<SortRule> sorts, FieldDef[] sFields) {
+        List<SortRule> sorts, FieldDef?[] sFields) {
         int n = indices.Count;
         if (n <= 16) {
             for (int i = 1; i < n; i = i + 1) {
@@ -177,7 +178,7 @@ public static class BitableQuery {
     }
 
     private static bool MatchRecordFast(BitableRecord rec, List<FilterRule> filters,
-        FieldDef[] fDefs, string[] fLower, double[] fNum, bool[] fHasNum, List<string>[] fTags, bool isOr) {
+        FieldDef?[] fDefs, string[] fLower, double[] fNum, bool[] fHasNum, List<string>?[] fTags, bool isOr) {
         for (int i = 0; i < filters.Count; i = i + 1) {
             bool m = BitableQuery.MatchRuleFast(rec, filters[i], fDefs[i], fLower[i], fNum[i], fHasNum[i], fTags[i]);
             if (isOr && m) { return true; }
@@ -199,12 +200,12 @@ public static class BitableQuery {
 
     public static bool MatchRule(BitableTable tbl, BitableRecord rec, FilterRule rule) {
         if (rule == null) { return true; }
-        FieldDef f = tbl.GetField(rule.fieldId);
+        FieldDef? f = tbl.GetField(rule.fieldId);
         string val = rule.value == null ? "" : rule.value;
         string lower = (rule.op == FilterOp.Contains || rule.op == FilterOp.NotContains) ? val.ToLower() : "";
         double parsedN = 0.0;
         bool hasN = val != "" && NumText.TryParse(val, out parsedN);
-        List<string> tags = null;
+        List<string>? tags = null;
         if (rule.op == FilterOp.HasAnyOf || rule.op == FilterOp.HasAllOf
             || (f != null && f.kind == FieldKind.MultiSelect
                 && (rule.op == FilterOp.Equals || rule.op == FilterOp.NotEquals))) {
@@ -213,10 +214,10 @@ public static class BitableQuery {
         return BitableQuery.MatchRuleFast(rec, rule, f, lower, parsedN, hasN, tags);
     }
 
-    private static bool MatchRuleFast(BitableRecord rec, FilterRule rule, FieldDef f,
-        string targetLower, double targetNum, bool hasTargetNum, List<string> preTags) {
+    private static bool MatchRuleFast(BitableRecord rec, FilterRule rule, FieldDef? f,
+        string targetLower, double targetNum, bool hasTargetNum, List<string>? preTags) {
         if (rule == null || f == null) { return true; }
-        CellData cd = rec.GetCell(f.id);
+        CellData? cd = rec.GetCell(f.id);
         bool empty = (cd == null || cd.IsEmpty(f));
         if (rule.op == FilterOp.IsEmpty) { return empty; }
         if (rule.op == FilterOp.IsNotEmpty) { return !empty; }
@@ -353,7 +354,7 @@ public static class BitableQuery {
     public static int CompareRecords(BitableTable tbl, BitableRecord a, BitableRecord b, List<SortRule> sorts) {
         for (int i = 0; i < sorts.Count; i = i + 1) {
             SortRule sr = sorts[i];
-            FieldDef f = tbl.GetField(sr.fieldId);
+            FieldDef? f = tbl.GetField(sr.fieldId);
             if (f == null) { continue; }
             int c = BitableQuery.CompareCells(f, a.GetCell(f.id), b.GetCell(f.id));
             if (c != 0) {
@@ -363,9 +364,9 @@ public static class BitableQuery {
         return 0;
     }
 
-    private static int CompareRecordsFast(BitableRecord a, BitableRecord b, List<SortRule> sorts, FieldDef[] sFields) {
+    private static int CompareRecordsFast(BitableRecord a, BitableRecord b, List<SortRule> sorts, FieldDef?[] sFields) {
         for (int i = 0; i < sorts.Count; i = i + 1) {
-            FieldDef f = sFields[i];
+            FieldDef? f = sFields[i];
             if (f == null) { continue; }
             int c = BitableQuery.CompareCells(f, a.GetCell(f.id), b.GetCell(f.id));
             if (c != 0) {
@@ -375,12 +376,13 @@ public static class BitableQuery {
         return 0;
     }
 
-    public static int CompareCells(FieldDef f, CellData a, CellData b) {
+    public static int CompareCells(FieldDef f, CellData? a, CellData? b) {
         bool ea = a == null || a.IsEmpty(f);
         bool eb = b == null || b.IsEmpty(f);
         if (ea && eb) { return 0; }
         if (ea) { return 1; }
         if (eb) { return 0 - 1; }
+        if (a == null || b == null) { return 0; }
         if (f.kind == FieldKind.Number || f.kind == FieldKind.Rating || f.kind == FieldKind.AutoNumber) {
             double da = a.AsDouble(f);
             double db = b.AsDouble(f);
@@ -527,7 +529,7 @@ public static class BitableQuery {
         return s;
     }
 
-    private static List<string> RecordTags(FieldDef f, CellData cd) {
+    private static List<string> RecordTags(FieldDef f, CellData? cd) {
         if (cd == null || cd.IsEmpty(f)) { return new List<string>(); }
         if (cd.selected.Count > 0) { return BitableQuery.NormalizeTagList(cd.selected); }
         return BitableQuery.NormalizeTagList(BitableUtil.SplitTags(cd.text));
@@ -576,11 +578,11 @@ public static class BitableQuery {
             map["true"] = g1; map["false"] = g0;
         }
 
-        BitableGroup uncat = null;
+        BitableGroup? uncat = null;
         for (int i = 0; i < indices.Count; i = i + 1) {
             int recIdx = indices[i];
             BitableRecord rec = tbl.records[recIdx];
-            CellData cd = rec.GetCell(gf.id);
+            CellData? cd = rec.GetCell(gf.id);
             string key = "";
             if (gf.kind == FieldKind.Checkbox) {
                 key = (cd != null && cd.AsBool(gf)) ? "true" : "false";
@@ -598,9 +600,11 @@ public static class BitableQuery {
                 uncat.recordIndices.Add(recIdx);
                 continue;
             }
-            BitableGroup grp = null;
-            if (!map.TryGetValue(key, out grp)) {
-                SelectOption opt = gf.FindOption(key);
+            BitableGroup grp;
+            if (map.ContainsKey(key)) {
+                grp = map[key];
+            } else {
+                SelectOption? opt = gf.FindOption(key);
                 Argb col = opt != null ? opt.color : SelectOption.PresetColor(outGroups.Count);
                 grp = new BitableGroup(key, key, col, opt != null);
                 outGroups.Add(grp);
@@ -614,7 +618,7 @@ public static class BitableQuery {
     }
 
     // 底部汇总统计：0=无, 1=记录总数, 2=非空数, 3=求和, 4=平均值, 5=最大值, 6=最小值
-    public static string ComputeSummary(BitableTable tbl, List<int> indices, FieldDef f, int aggMode) {
+    public static string ComputeSummary(BitableTable tbl, List<int> indices, FieldDef? f, int aggMode) {
         if (tbl == null || f == null || aggMode <= 0) { return ""; }
         if (aggMode == 1) {
             return "计数 " + indices.Count.ToString();
@@ -626,7 +630,7 @@ public static class BitableQuery {
         double maxV = 0.0;
         for (int i = 0; i < indices.Count; i = i + 1) {
             BitableRecord rec = tbl.records[indices[i]];
-            CellData cd = rec.GetCell(f.id);
+            CellData? cd = rec.GetCell(f.id);
             if (cd == null || cd.IsEmpty(f)) { continue; }
             nonEmpty = nonEmpty + 1;
             if (f.kind == FieldKind.Number || f.kind == FieldKind.Rating || f.kind == FieldKind.Formula || f.kind == FieldKind.Rollup) {

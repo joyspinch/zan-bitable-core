@@ -48,7 +48,7 @@ public class BitableChangeLogEntry {
             .EndObj();
     }
 
-    public static BitableChangeLogEntry FromDoc(JsonDoc doc, int slot) {
+    public static BitableChangeLogEntry? FromDoc(JsonDoc doc, int slot) {
         if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         return new BitableChangeLogEntry(
             doc.Str(slot, "id", ""),

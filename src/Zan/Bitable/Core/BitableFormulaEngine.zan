@@ -56,7 +56,8 @@ internal class BfCompiler {
             return BfExpr.Lit(BfVal.Err("#SYNTAX!"));
         }
         this.SkipWs();
-        if (this.pos < this.src.Length && !(e.kind == 1 && e.lit != null && e.lit.IsErr())) {
+        BfVal? eLit = e.lit;
+        if (this.pos < this.src.Length && !(e.kind == 1 && eLit != null && eLit.IsErr())) {
             return BfExpr.Lit(BfVal.Err("#SYNTAX!"));
         }
         return e;
@@ -695,8 +696,8 @@ internal class BitableFormulaParser {
         if (raw == null) { return false; }
         string s = raw.Trim();
         if (s == "") { return false; }
-        DateTime dt = null;
-        if (DateTime.TryParse(s, out dt) && dt != null) {
+        DateTime dt = DateTime.UtcNow();
+        if (DateTime.TryParse(s, out dt)) {
             year = dt.Year();
             month = dt.Month();
             day = dt.Day();
@@ -814,8 +815,9 @@ public static class BitableFormulaEngine {
     public static BfExpr GetCompiled(FieldDef f) {
         if (f == null) { return BfExpr.Blank(); }
         string expr = f.formula == null ? "" : f.formula;
-        if (f.cachedAst != null && f.cachedFormulaSrc == expr) {
-            return f.cachedAst;
+        BfExpr? cached = f.cachedAst;
+        if (cached != null && f.cachedFormulaSrc == expr) {
+            return cached;
         }
         BfExpr ast = BfCompiler.Compile(expr);
         f.cachedFormulaSrc = expr;
@@ -909,33 +911,37 @@ public static class BitableFormulaEngine {
     public static void RecalcAll(BitableTable tbl) {
         if (tbl == null) { return; }
         BitableFormulaEngine.EnsureFormulaTopo(tbl);
-        List<int> cycles = tbl.formulaCycleIndices;
-        List<int> topoOrder = tbl.formulaTopoOrder;
+        List<int>? cycles = tbl.formulaCycleIndices;
+        List<int>? topoOrder = tbl.formulaTopoOrder;
         // 先标环字段为 #CYCLE!
-        for (int i = 0; i < cycles.Count; i = i + 1) {
-            int fi = cycles[i];
-            if (fi < 0 || fi >= tbl.fields.Count) { continue; }
-            string fid = tbl.fields[fi].id;
-            for (int r = 0; r < tbl.records.Count; r = r + 1) {
-                BitableRecord rec = tbl.records[r];
-                long prevUpd = rec.updatedAtMs;
-                rec.SetCell(fid, CellData.FromError("#CYCLE!"));
-                rec.updatedAtMs = prevUpd;
+        if (cycles != null) {
+            for (int i = 0; i < cycles.Count; i = i + 1) {
+                int fi = cycles[i];
+                if (fi < 0 || fi >= tbl.fields.Count) { continue; }
+                string fid = tbl.fields[fi].id;
+                for (int r = 0; r < tbl.records.Count; r = r + 1) {
+                    BitableRecord rec = tbl.records[r];
+                    long prevUpd = rec.updatedAtMs;
+                    rec.SetCell(fid, CellData.FromError("#CYCLE!"));
+                    rec.updatedAtMs = prevUpd;
+                }
             }
         }
         // 按拓扑序逐字段求值（跨行复用已编译 AST，零重复解析）
-        for (int k = 0; k < topoOrder.Count; k = k + 1) {
-            int fi = topoOrder[k];
-            if (fi < 0 || fi >= tbl.fields.Count) { continue; }
-            FieldDef f = tbl.fields[fi];
-            if (f.kind != FieldKind.Formula) { continue; }
-            BfExpr ast = BitableFormulaEngine.GetCompiled(f);
-            for (int r = 0; r < tbl.records.Count; r = r + 1) {
-                BitableRecord rec = tbl.records[r];
-                long prevUpd = rec.updatedAtMs;
-                BfVal res = ast.Eval(tbl, rec);
-                rec.SetCell(f.id, res.ToCellData());
-                rec.updatedAtMs = prevUpd;
+        if (topoOrder != null) {
+            for (int k = 0; k < topoOrder.Count; k = k + 1) {
+                int fi = topoOrder[k];
+                if (fi < 0 || fi >= tbl.fields.Count) { continue; }
+                FieldDef f = tbl.fields[fi];
+                if (f.kind != FieldKind.Formula) { continue; }
+                BfExpr ast = BitableFormulaEngine.GetCompiled(f);
+                for (int r = 0; r < tbl.records.Count; r = r + 1) {
+                    BitableRecord rec = tbl.records[r];
+                    long prevUpd = rec.updatedAtMs;
+                    BfVal res = ast.Eval(tbl, rec);
+                    rec.SetCell(f.id, res.ToCellData());
+                    rec.updatedAtMs = prevUpd;
+                }
             }
         }
     }
@@ -950,23 +956,27 @@ public static class BitableFormulaEngine {
         }
         if (!hasFormula) { return; }
         BitableFormulaEngine.EnsureFormulaTopo(tbl);
-        List<int> cycles = tbl.formulaCycleIndices;
-        List<int> topoOrder = tbl.formulaTopoOrder;
+        List<int>? cycles = tbl.formulaCycleIndices;
+        List<int>? topoOrder = tbl.formulaTopoOrder;
         long prevUpd = rec.updatedAtMs;
-        for (int i = 0; i < cycles.Count; i = i + 1) {
-            int fi = cycles[i];
-            if (fi >= 0 && fi < tbl.fields.Count) {
-                rec.SetCell(tbl.fields[fi].id, CellData.FromError("#CYCLE!"));
+        if (cycles != null) {
+            for (int i = 0; i < cycles.Count; i = i + 1) {
+                int fi = cycles[i];
+                if (fi >= 0 && fi < tbl.fields.Count) {
+                    rec.SetCell(tbl.fields[fi].id, CellData.FromError("#CYCLE!"));
+                }
             }
         }
-        for (int k = 0; k < topoOrder.Count; k = k + 1) {
-            int fi = topoOrder[k];
-            if (fi < 0 || fi >= tbl.fields.Count) { continue; }
-            FieldDef f = tbl.fields[fi];
-            if (f.kind != FieldKind.Formula) { continue; }
-            BfExpr ast = BitableFormulaEngine.GetCompiled(f);
-            BfVal res = ast.Eval(tbl, rec);
-            rec.SetCell(f.id, res.ToCellData());
+        if (topoOrder != null) {
+            for (int k = 0; k < topoOrder.Count; k = k + 1) {
+                int fi = topoOrder[k];
+                if (fi < 0 || fi >= tbl.fields.Count) { continue; }
+                FieldDef f = tbl.fields[fi];
+                if (f.kind != FieldKind.Formula) { continue; }
+                BfExpr ast = BitableFormulaEngine.GetCompiled(f);
+                BfVal res = ast.Eval(tbl, rec);
+                rec.SetCell(f.id, res.ToCellData());
+            }
         }
         rec.updatedAtMs = prevUpd;
     }

@@ -55,7 +55,7 @@ public class BitableAiRule {
         return rule;
     }
 
-    public static BitableAiRule FromDoc(JsonDoc doc, int slot, FieldDef field) {
+    public static BitableAiRule? FromDoc(JsonDoc doc, int slot, FieldDef field) {
         if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         int ps = doc.Get(slot, "prompt");
         int idsSlot = doc.Get(slot, "sourceIds");

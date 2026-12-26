@@ -38,7 +38,7 @@ public class AutomationRunLog {
             .EndObj();
     }
 
-    public static AutomationRunLog FromDoc(JsonDoc doc, int slot) {
+    public static AutomationRunLog? FromDoc(JsonDoc doc, int slot) {
         if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         return new AutomationRunLog(
             doc.Str(slot, "ruleId", ""),

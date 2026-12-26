@@ -65,9 +65,10 @@ public static class BitableCodec {
                 .Set("kind", (int)f.kind)
                 .Set("widthPx", f.widthPx)
                 .Set("formula", f.formula);
-            if (f.aiRule != null && f.aiRule.ValidFor(f)) {
+            BitableAiRule? air = f.aiRule;
+            if (air != null && air.ValidFor(f)) {
                 w.WritePropertyName("aiRule");
-                f.aiRule.WriteJson(w);
+                air.WriteJson(w);
             }
             w.Set("numberFormat", f.numberFormat)
                 .Set("hidden", f.hidden);
@@ -103,7 +104,7 @@ public static class BitableCodec {
                 FieldDef f = t.fields[fi];
                 if (f.kind == FieldKind.Formula || f.kind == FieldKind.Lookup || f.kind == FieldKind.Rollup
                     || f.kind == FieldKind.CreatedTime || f.kind == FieldKind.ModifiedTime) { continue; }
-                CellData cd = r.GetCell(f.id);
+                CellData? cd = r.GetCell(f.id);
                 if (cd == null || !cd.hasValue) { continue; }
                 if (f.aiRule != null && BitableAiRule.ValidStamp(cd.aiStamp)) { hasStamps = true; }
                 if (cd.err != null && cd.err != "") {
@@ -131,7 +132,7 @@ public static class BitableCodec {
                     FieldDef f = t.fields[fi];
                     if (f.aiRule == null || f.kind == FieldKind.Formula || f.kind == FieldKind.Lookup
                         || f.kind == FieldKind.Rollup || f.kind == FieldKind.CreatedTime || f.kind == FieldKind.ModifiedTime) { continue; }
-                    CellData cd = r.GetCell(f.id);
+                    CellData? cd = r.GetCell(f.id);
                     if (cd != null && cd.hasValue && BitableAiRule.ValidStamp(cd.aiStamp)) {
                         w.Set(f.id, cd.aiStamp);
                     }
@@ -232,7 +233,7 @@ public static class BitableCodec {
         return true;
     }
 
-    public static BitableBase FromJson(string jsonText, out string error) {
+    public static BitableBase? FromJson(string jsonText, out string error) {
         error = "";
         if (jsonText == null || jsonText.Trim() == "") {
             error = "空 JSON 文档";
@@ -244,9 +245,9 @@ public static class BitableCodec {
         }
         string parseErr = "";
         JsonParseLimits limits = new JsonParseLimits((int)BitableCodec.MaxZbitBytes, 33554432, 33554432, BitableCodec.MaxJsonDepth);
-        BitableBase parsed = null;
+        BitableBase? parsed = null;
         try {
-            parsed = JsonDoc.ParseScoped<BitableBase>(jsonText, limits, (JsonDoc doc) => {
+            parsed = JsonDoc.ParseScoped<BitableBase?>(jsonText, limits, (JsonDoc doc) => {
                 int root = doc.root;
                 if (doc.KindAt(root) != 5) {
                     parseErr = "无效的 .zbit 根节点";
@@ -276,7 +277,7 @@ public static class BitableCodec {
                     int n = doc.Count(tablesSlot);
                     int ts = doc.FirstChild(tablesSlot);
                     for (int ti = 0; ti < n && ts >= 0 && b.tables.Count < BitableCodec.MaxTables; ti = ti + 1) {
-                        BitableTable t = BitableCodec.TableFromDoc(doc, ts);
+                        BitableTable? t = BitableCodec.TableFromDoc(doc, ts);
                         if (t != null) { b.tables.Add(t); }
                         ts = doc.NextSibling(ts);
                     }
@@ -290,7 +291,7 @@ public static class BitableCodec {
                     int n = doc.Count(autosSlot);
                     int rs = doc.FirstChild(autosSlot);
                     for (int ai = 0; ai < n && rs >= 0 && b.automations.Count < BitableCodec.MaxAutomations; ai = ai + 1) {
-                        AutomationRule rule = AutomationRule.FromDoc(doc, rs);
+                        AutomationRule? rule = AutomationRule.FromDoc(doc, rs);
                         if (rule != null) { b.automations.Add(rule); }
                         rs = doc.NextSibling(rs);
                     }
@@ -300,7 +301,7 @@ public static class BitableCodec {
                     int n = doc.Count(logsSlot);
                     int ls = doc.FirstChild(logsSlot);
                     for (int li = 0; li < n && ls >= 0 && b.automationLogs.Count < BitableCodec.MaxLogs; li = li + 1) {
-                        AutomationRunLog lg = AutomationRunLog.FromDoc(doc, ls);
+                        AutomationRunLog? lg = AutomationRunLog.FromDoc(doc, ls);
                         if (lg != null) { b.automationLogs.Add(lg); }
                         ls = doc.NextSibling(ls);
                     }
@@ -374,7 +375,7 @@ public static class BitableCodec {
                 for (int fi = 0; fi < t.fields.Count; fi = fi + 1) {
                     FieldDef f = t.fields[fi];
                     if (f.kind == FieldKind.AutoNumber) {
-                        CellData cd = rec.GetCell(f.id);
+                        CellData? cd = rec.GetCell(f.id);
                         if (cd != null && cd.hasValue && (int)cd.number > maxAutoNum) {
                             maxAutoNum = (int)cd.number;
                         }
@@ -401,7 +402,7 @@ public static class BitableCodec {
         if (b.nextLogSeq <= maxLog) { b.nextLogSeq = maxLog + 1; }
     }
 
-    private static BitableTable TableFromDoc(JsonDoc doc, int jt) {
+    private static BitableTable? TableFromDoc(JsonDoc doc, int jt) {
         if (jt < 0 || doc.KindAt(jt) != 5) { return null; }
         BitableTable t = new BitableTable(doc.Str(jt, "id", "tbl_1"), doc.Str(jt, "name", "数据表"));
         t.activeViewId = doc.Str(jt, "activeViewId", "");
@@ -468,7 +469,7 @@ public static class BitableCodec {
                             string fid = doc.PropertyName(prop);
                             int cv = doc.PropertyValue(prop);
                             prop = doc.NextProperty(prop);
-                            FieldDef f = t.GetField(fid);
+                            FieldDef? f = t.GetField(fid);
                             if (f == null || cv < 0 || doc.KindAt(cv) == 0) { continue; }
                             int cvKind = doc.KindAt(cv);
                             if (cvKind == 5) {
@@ -534,8 +535,8 @@ public static class BitableCodec {
                             string id = doc.PropertyName(sp);
                             int vs = doc.PropertyValue(sp);
                             sp = doc.NextProperty(sp);
-                            FieldDef f = t.GetField(id);
-                            CellData cell = rec.GetCell(id);
+                            FieldDef? f = t.GetField(id);
+                            CellData? cell = rec.GetCell(id);
                             if (f != null && f.aiRule != null && cell != null && vs >= 0 && doc.KindAt(vs) == 3) {
                                 string stamp = doc.StrAt(vs, "");
                                 if (BitableAiRule.ValidStamp(stamp)) { cell.aiStamp = stamp; }
@@ -549,7 +550,7 @@ public static class BitableCodec {
                         int nc = doc.Count(cmtVal);
                         int cs = doc.FirstChild(cmtVal);
                         for (int ci = 0; ci < nc && cs >= 0 && rec.comments.Count < BitableCodec.MaxComments; ci = ci + 1) {
-                            BitableComment cm = BitableComment.FromDoc(doc, cs);
+                            BitableComment? cm = BitableComment.FromDoc(doc, cs);
                             if (cm != null) { rec.comments.Add(cm); }
                             cs = doc.NextSibling(cs);
                         }
@@ -559,7 +560,7 @@ public static class BitableCodec {
                         int nl = doc.Count(clVal);
                         int ls = doc.FirstChild(clVal);
                         for (int cli = 0; cli < nl && ls >= 0 && rec.changeLogs.Count < BitableCodec.MaxChangeLogs; cli = cli + 1) {
-                            BitableChangeLogEntry cl = BitableChangeLogEntry.FromDoc(doc, ls);
+                            BitableChangeLogEntry? cl = BitableChangeLogEntry.FromDoc(doc, ls);
                             if (cl != null) { rec.changeLogs.Add(cl); }
                             ls = doc.NextSibling(ls);
                         }
@@ -657,7 +658,7 @@ public static class BitableCodec {
         return BitableCodec.SaveVersionedFile(b, path, null, out error);
     }
 
-    public static bool SaveVersionedFile(BitableBase b, string path, OfficeFileVersion version, out string error) {
+    public static bool SaveVersionedFile(BitableBase b, string path, OfficeFileVersion? version, out string error) {
         error = "";
         if (b == null || path == null || path == "") {
             error = "参数无效";
@@ -668,11 +669,11 @@ public static class BitableCodec {
         return true;
     }
 
-    public static BitableBase LoadFile(string path, out string error) {
+    public static BitableBase? LoadFile(string path, out string error) {
         return BitableCodec.LoadVersionedFile(path, null, out error);
     }
 
-    public static BitableBase LoadVersionedFile(string path, OfficeFileVersion version, out string error) {
+    public static BitableBase? LoadVersionedFile(string path, OfficeFileVersion? version, out string error) {
         error = "";
         if (path == null || !File.Exists(path)) {
             error = "文件不存在：" + (path == null ? "" : path);
@@ -685,7 +686,7 @@ public static class BitableCodec {
                 return null;
             }
             byte[] bytes = File.ReadAllBytes(path);
-            BitableBase loaded = BitableCodec.FromJson(OfficeFileSave.DecodeText(bytes), out error);
+            BitableBase? loaded = BitableCodec.FromJson(OfficeFileSave.DecodeText(bytes), out error);
             if (loaded != null && version != null) { version.Capture(path, bytes); }
             return loaded;
         } catch (Exception ex) {

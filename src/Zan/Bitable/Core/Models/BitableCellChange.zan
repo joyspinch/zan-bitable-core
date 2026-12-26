@@ -5,10 +5,10 @@ namespace Zan.Bitable.Core;
 public class BitableCellChange {
     public string recordId;
     public string fieldId;
-    public CellData beforeCell;
-    public CellData afterCell;
+    public CellData? beforeCell;
+    public CellData? afterCell;
 
-    public BitableCellChange(string recordId, string fieldId, CellData beforeCell, CellData afterCell) {
+    public BitableCellChange(string recordId, string fieldId, CellData? beforeCell, CellData? afterCell) {
         this.recordId = recordId == null ? "" : recordId;
         this.fieldId = fieldId == null ? "" : fieldId;
         this.beforeCell = beforeCell == null ? null : beforeCell.Clone();

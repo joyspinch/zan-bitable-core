@@ -13,7 +13,7 @@ public class FieldDef {
     public FieldKind kind;
     public int widthPx;
     public string formula;
-    public BitableAiRule aiRule;
+    public BitableAiRule? aiRule;
     public string numberFormat;
     public List<SelectOption> options;
     public int nextOptionSeq;
@@ -27,7 +27,7 @@ public class FieldDef {
     public string rollupAgg; // "sum" | "avg" | "min" | "max" | "count" | "counta" | "join"
     // 公式 AST 编译缓存（无回指，零 ARC 环；formula 变更时自动失效）
     public string cachedFormulaSrc;
-    public BfExpr cachedAst;
+    public BfExpr? cachedAst;
 
     public FieldDef(string id, string name, FieldKind kind) {
         this.id = id == null ? "" : id;
@@ -35,6 +35,7 @@ public class FieldDef {
         this.kind = kind;
         this.widthPx = FieldDef.DefaultWidth(kind);
         this.formula = "";
+        this.aiRule = null;
         this.numberFormat = "";
         this.options = new List<SelectOption>();
         this.nextOptionSeq = 1;
@@ -59,7 +60,7 @@ public class FieldDef {
         return 200;
     }
 
-    public SelectOption FindOption(string nameOrId) {
+    public SelectOption? FindOption(string nameOrId) {
         if (nameOrId == null || nameOrId == "") { return null; }
         for (int i = 0; i < this.options.Count; i = i + 1) {
             SelectOption o = this.options[i];
@@ -68,11 +69,11 @@ public class FieldDef {
         return null;
     }
 
-    public SelectOption EnsureOption(string name) {
+    public SelectOption? EnsureOption(string name) {
         if (name == null) { return null; }
         string trimmed = name.Trim();
         if (trimmed == "") { return null; }
-        SelectOption existing = this.FindOption(trimmed);
+        SelectOption? existing = this.FindOption(trimmed);
         if (existing != null) { return existing; }
         int seq = this.nextOptionSeq;
         if (seq <= this.options.Count) { seq = this.options.Count + 1; }
@@ -96,7 +97,8 @@ public class FieldDef {
         FieldDef f = new FieldDef(this.id, this.name, this.kind);
         f.widthPx = this.widthPx;
         f.formula = this.formula;
-        if (this.aiRule != null) { f.aiRule = new BitableAiRule(this.aiRule.prompt, this.aiRule.sourceIds); }
+        BitableAiRule? air = this.aiRule;
+        if (air != null) { f.aiRule = new BitableAiRule(air.prompt, air.sourceIds); }
         f.numberFormat = this.numberFormat;
         f.hidden = this.hidden;
         f.nextOptionSeq = this.nextOptionSeq;

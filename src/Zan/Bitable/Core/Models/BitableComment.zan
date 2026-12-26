@@ -33,7 +33,7 @@ public class BitableComment {
             .EndObj();
     }
 
-    public static BitableComment FromDoc(JsonDoc doc, int slot) {
+    public static BitableComment? FromDoc(JsonDoc doc, int slot) {
         if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         return new BitableComment(
             doc.Str(slot, "id", ""),

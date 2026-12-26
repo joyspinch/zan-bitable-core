@@ -16,7 +16,7 @@ public static class BitableXlsxBridge {
         for (int ti = 0; ti < b.tables.Count; ti = ti + 1) {
             BitableTable tbl = b.tables[ti];
             string sname = BitableXlsxBridge.SafeUniqueSheetName(tbl.name, ti, usedNames);
-            Sheet sheet = null;
+            Sheet? sheet = null;
             if (ti == 0) {
                 sheet = wb.SheetAt(0);
                 if (sheet != null) { wb.RenameSheet(sheet.id, sname); }
@@ -59,7 +59,7 @@ public static class BitableXlsxBridge {
         BitableXlsxBridge.WriteRowsToSheet(wb, sheet, tbl, visFields, qr.recordIndices);
     }
 
-    private static void WriteRowsToSheet(Workbook wb, Sheet sheet, BitableTable tbl, List<FieldDef> cols, List<int> recordIndices) {
+    private static void WriteRowsToSheet(Workbook wb, Sheet sheet, BitableTable tbl, List<FieldDef> cols, List<int>? recordIndices) {
         CellStyle hdrStyle = new CellStyle();
         hdrStyle.bold = true;
         hdrStyle.fontColor = Argb.White();
@@ -94,7 +94,7 @@ public static class BitableXlsxBridge {
             int rowIdx = ri + 1;
             for (int ci = 0; ci < cols.Count; ci = ci + 1) {
                 FieldDef f = cols[ci];
-                CellData cd = rec.GetCell(f.id);
+                CellData? cd = rec.GetCell(f.id);
                 if (cd == null || !cd.hasValue) { continue; }
                 if (cd.err != null && cd.err != "") {
                     sheet.SetCellValue(rowIdx, ci, CellValue.Text(cd.err));
@@ -522,7 +522,7 @@ public static class BitableXlsxBridge {
         return BitableXlsxBridge.AtomicWriteFile(path, bytes, out error);
     }
 
-    public static BitableBase ImportXlsxFile(string path, out string error) {
+    public static BitableBase? ImportXlsxFile(string path, out string error) {
         error = "";
         if (path == null || path == "" || !File.Exists(path)) {
             error = "xlsx 文件不存在";
@@ -558,7 +558,7 @@ public static class BitableXlsxBridge {
             error = "多维表格为空";
             return false;
         }
-        BitableTable tbl = b.ActiveTable();
+        BitableTable? tbl = b.ActiveTable();
         if (tbl == null) {
             error = "没有可导出的数据表";
             return false;
@@ -575,7 +575,7 @@ public static class BitableXlsxBridge {
         return BitableXlsxBridge.WriteCsvTable(tbl, view, path, out error);
     }
 
-    private static bool WriteCsvTable(BitableTable tbl, BitableView view, string path, out string error) {
+    private static bool WriteCsvTable(BitableTable tbl, BitableView? view, string path, out string error) {
         error = "";
         if (path == null || path == "") {
             error = "导出路径为空";
@@ -612,14 +612,14 @@ public static class BitableXlsxBridge {
         for (int ci = 0; ci < cols.Count; ci = ci + 1) {
             if (ci > 0) { sb.Append(","); }
             FieldDef f = cols[ci];
-            CellData cd = rec.GetCell(f.id);
+            CellData? cd = rec.GetCell(f.id);
             string raw = BitableXlsxBridge.CellToCsvString(f, cd);
             sb.Append(BitableXlsxBridge.CsvEscape(raw));
         }
         sb.Append("\r\n");
     }
 
-    private static string CellToCsvString(FieldDef f, CellData cd) {
+    private static string CellToCsvString(FieldDef f, CellData? cd) {
         if (cd == null || !cd.hasValue) { return ""; }
         if (cd.err != null && cd.err != "") { return cd.err; }
         if (f.kind == FieldKind.Number || f.kind == FieldKind.Rating || f.kind == FieldKind.AutoNumber) {
@@ -687,7 +687,7 @@ public static class BitableXlsxBridge {
         return "\"" + val.Replace("\"", "\"\"") + "\"";
     }
 
-    public static BitableBase ImportCsvFile(string path, out string error) {
+    public static BitableBase? ImportCsvFile(string path, out string error) {
         error = "";
         if (path == null || !File.Exists(path)) {
             error = "CSV 文件不存在";

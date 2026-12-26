@@ -17,8 +17,8 @@ public class BitableTable {
     public string formulaTopoSig;
     public long formulaTopoHash;
     public int formulaTopoFieldCount;
-    public List<int> formulaTopoOrder;
-    public List<int> formulaCycleIndices;
+    public List<int>? formulaTopoOrder;
+    public List<int>? formulaCycleIndices;
 
     private Dictionary<string, FieldDef> fieldById;
     private Dictionary<string, FieldDef> fieldByName;
@@ -60,24 +60,21 @@ public class BitableTable {
         }
     }
 
-    public FieldDef GetField(string fieldId) {
+    public FieldDef? GetField(string fieldId) {
         if (fieldId == null) { return null; }
-        FieldDef f = null;
-        if (this.fieldById.TryGetValue(fieldId, out f)) { return f; }
+        if (this.fieldById.ContainsKey(fieldId)) { return this.fieldById[fieldId]; }
         return null;
     }
 
-    public FieldDef FindFieldByName(string name) {
+    public FieldDef? FindFieldByName(string name) {
         if (name == null) { return null; }
-        FieldDef f = null;
-        if (this.fieldByName.TryGetValue(name, out f)) { return f; }
+        if (this.fieldByName.ContainsKey(name)) { return this.fieldByName[name]; }
         return null;
     }
 
-    public BitableRecord GetRecord(string recordId) {
+    public BitableRecord? GetRecord(string recordId) {
         if (recordId == null) { return null; }
-        BitableRecord r = null;
-        if (this.recordById.TryGetValue(recordId, out r)) { return r; }
+        if (this.recordById.ContainsKey(recordId)) { return this.recordById[recordId]; }
         return null;
     }
 
@@ -112,7 +109,7 @@ public class BitableTable {
     public bool RenameField(string fieldId, string newName) {
         if (newName == null || newName.Trim() == "") { return false; }
         string clean = newName.Trim();
-        FieldDef f = this.GetField(fieldId);
+        FieldDef? f = this.GetField(fieldId);
         if (f == null) { return false; }
         if (f.name == clean) { return true; }
         if (this.fieldByName.ContainsKey(clean)) { return false; }
@@ -184,7 +181,7 @@ public class BitableTable {
         for (int i = 0; i < this.fields.Count; i = i + 1) {
             FieldDef f = this.fields[i];
             if (f.kind == FieldKind.AutoNumber) {
-                CellData cur = rec.GetCell(f.id);
+                CellData? cur = rec.GetCell(f.id);
                 if (cur == null || !cur.hasValue) {
                     int num = this.nextAutoNumberSeq;
                     this.nextAutoNumberSeq = this.nextAutoNumberSeq + 1;
@@ -247,7 +244,7 @@ public class BitableTable {
         return v;
     }
 
-    public BitableView ActiveView() {
+    public BitableView? ActiveView() {
         for (int i = 0; i < this.views.Count; i = i + 1) {
             if (this.views[i].id == this.activeViewId) { return this.views[i]; }
         }
@@ -284,7 +281,7 @@ public class BitableTable {
         return false;
     }
 
-    public BitableView DuplicateView(string viewId) {
+    public BitableView? DuplicateView(string viewId) {
         for (int i = 0; i < this.views.Count; i = i + 1) {
             if (this.views[i].id == viewId) {
                 BitableView copy = this.views[i].Clone();

@@ -95,7 +95,7 @@ public class BfVal {
         return ts;
     }
 
-    public static BfVal FromCell(FieldDef f, CellData cd) {
+    public static BfVal FromCell(FieldDef f, CellData? cd) {
         if (cd == null) { return BfVal.Blank(); }
         if (cd.err != null && cd.err != "") { return BfVal.Err(cd.err); }
         if (!cd.hasValue) {

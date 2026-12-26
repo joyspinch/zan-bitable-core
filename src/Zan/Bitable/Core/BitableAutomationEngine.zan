@@ -17,9 +17,15 @@ public static class BitableAutomationEngine {
     public const int MaxRecursionDepth = 4;
     public const int MaxLogEntries = 200;
     private const int MaxTotalExecutions = 50;
-    public static BitableWebhookSender customWebhookSender = null;
+    public static BitableWebhookSender customWebhookSender = BitableAutomationEngine.DefaultWebhookSentinel;
+    public static void ClearCustomWebhookSender() {
+        BitableAutomationEngine.customWebhookSender = BitableAutomationEngine.DefaultWebhookSentinel;
+    }
+    private static bool DefaultWebhookSentinel(string method, string url, string body, string headers, string[] statusOut) {
+        return false;
+    }
 
-    public static string RenderTemplate(string tpl, BitableTable tbl, BitableRecord rec) {
+    public static string RenderTemplate(string tpl, BitableTable tbl, BitableRecord? rec) {
         if (tpl == null || tpl == "") { return ""; }
         string outStr = tpl;
         if (rec != null) {
@@ -112,7 +118,7 @@ public static class BitableAutomationEngine {
     }
 
     private static bool ExecuteAction(
-        BitableBase b, BitableTable tbl, BitableRecord rec, AutomationRule rule, int depth,
+        BitableBase b, BitableTable tbl, BitableRecord? rec, AutomationRule rule, int depth,
         int[] budget, Dictionary<string, bool> visited) {
         if (budget[0] <= 0) { return false; }
         string rendered = BitableAutomationEngine.RenderTemplate(rule.actionValue, tbl, rec);
@@ -123,12 +129,12 @@ public static class BitableAutomationEngine {
                 b.AppendAutomationLog(rule, tbl.id, "", "无目标记录可执行更新", false);
                 return false;
             }
-            FieldDef tf = tbl.GetField(rule.actionFieldId);
+            FieldDef? tf = tbl.GetField(rule.actionFieldId);
             if (tf == null || FieldKindUtil.IsComputed(tf.kind) || tf.kind == FieldKind.Relation) {
                 b.AppendAutomationLog(rule, tbl.id, rec.id, "目标字段无效或只读", false);
                 return false;
             }
-            CellData oldCd = rec.GetCell(tf.id);
+            CellData? oldCd = rec.GetCell(tf.id);
             string oldStr = oldCd != null ? oldCd.DisplayText(tf) : "";
             CellData nextCd = CellData.ParseInput(tf, rendered);
             string newStr = nextCd != null ? nextCd.DisplayText(tf) : "";
@@ -144,7 +150,7 @@ public static class BitableAutomationEngine {
         }
 
         if (rule.actionKind == AutomationActionKind.AddRecord) {
-            BitableTable targetTbl = (rule.actionTargetTableId != "" && rule.actionTargetTableId != tbl.id)
+            BitableTable? targetTbl = (rule.actionTargetTableId != "" && rule.actionTargetTableId != tbl.id)
                 ? b.GetTable(rule.actionTargetTableId)
                 : tbl;
             if (targetTbl == null) {
@@ -153,7 +159,7 @@ public static class BitableAutomationEngine {
             }
             budget[0] = budget[0] - 1;
             BitableRecord nr = targetTbl.AddRecord();
-            FieldDef tf = rule.actionFieldId != "" ? targetTbl.GetField(rule.actionFieldId) : null;
+            FieldDef? tf = rule.actionFieldId != "" ? targetTbl.GetField(rule.actionFieldId) : null;
             if (tf == null && targetTbl.fields.Count > 0) { tf = targetTbl.fields[0]; }
             if (tf != null && !FieldKindUtil.IsComputed(tf.kind) && tf.kind != FieldKind.Relation) {
                 nr.SetCell(tf.id, CellData.ParseInput(tf, rendered));
@@ -216,7 +222,7 @@ public static class BitableAutomationEngine {
             long intervalMs = (long)rule.scheduleIntervalSec * 1000L;
             if (rule.lastScheduledRunMs > 0L && (now - rule.lastScheduledRunMs) < intervalMs) { continue; }
             rule.lastScheduledRunMs = now;
-            BitableTable tbl = rule.tableId != "" ? b.GetTable(rule.tableId) : (b.tables.Count > 0 ? b.tables[0] : null);
+            BitableTable? tbl = rule.tableId != "" ? b.GetTable(rule.tableId) : (b.tables.Count > 0 ? b.tables[0] : null);
             if (tbl == null) { continue; }
             int[] budget = new int[] { BitableAutomationEngine.MaxTotalExecutions };
             Dictionary<string, bool> visited = new Dictionary<string, bool>();
@@ -238,7 +244,7 @@ public static class BitableAutomationEngine {
         return totalFired;
     }
 
-    private static string BuildDefaultWebhookPayload(BitableTable tbl, BitableRecord rec, AutomationRule rule) {
+    private static string BuildDefaultWebhookPayload(BitableTable tbl, BitableRecord? rec, AutomationRule rule) {
         JsonWriter w = new JsonWriter();
         w.Obj()
             .Set("ruleId", rule.id)
@@ -289,7 +295,7 @@ public static class BitableAutomationEngine {
         return true;
     }
 
-    private static bool ParseOrApplyWebhookHeaders(string headers, HttpClient cli, out string err) {
+    private static bool ParseOrApplyWebhookHeaders(string headers, HttpClient? cli, out string err) {
         err = "";
         if (headers == null || headers == "") { return true; }
         int pos = 0;
@@ -333,7 +339,7 @@ public static class BitableAutomationEngine {
             statusOut = hdrErr;
             return false;
         }
-        if (BitableAutomationEngine.customWebhookSender != null) {
+        if (BitableAutomationEngine.customWebhookSender != BitableAutomationEngine.DefaultWebhookSentinel) {
             string[] box = new string[] { "" };
             bool res = BitableAutomationEngine.customWebhookSender(method, url, body, headers, box);
             statusOut = box[0];

@@ -110,7 +110,7 @@ public class AutomationRule {
             .EndObj();
     }
 
-    public static AutomationRule FromDoc(JsonDoc doc, int slot) {
+    public static AutomationRule? FromDoc(JsonDoc doc, int slot) {
         if (doc == null || slot < 0 || doc.KindAt(slot) != 5) { return null; }
         AutomationRule r = new AutomationRule(
             doc.Str(slot, "id", ""),

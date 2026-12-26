@@ -20,14 +20,13 @@ public class BitableRecord {
         this.changeLogs = new List<BitableChangeLogEntry>();
     }
 
-    public CellData GetCell(string fieldId) {
+    public CellData? GetCell(string fieldId) {
         if (fieldId == null || fieldId == "") { return null; }
-        CellData c = null;
-        if (this.cells.TryGetValue(fieldId, out c)) { return c; }
+        if (this.cells.ContainsKey(fieldId)) { return this.cells[fieldId]; }
         return null;
     }
 
-    public void SetCell(string fieldId, CellData v) {
+    public void SetCell(string fieldId, CellData? v) {
         if (fieldId == null || fieldId == "") { return; }
         if (v == null) {
             this.cells.Remove(fieldId);
@@ -76,8 +75,8 @@ public class BitableRecord {
         r.createdAtMs = this.createdAtMs;
         r.updatedAtMs = this.updatedAtMs;
         foreach (string k in this.cells) {
-            CellData cd = null;
-            if (this.cells.TryGetValue(k, out cd) && cd != null) {
+            CellData cd = this.cells[k];
+            if (cd != null) {
                 r.cells[k] = cd.Clone();
             }
         }
@@ -97,9 +96,9 @@ internal class BitablePrunedRelation {
     public string tableId;
     public string recordId;
     public string fieldId;
-    public CellData beforeCell;
+    public CellData? beforeCell;
 
-    public BitablePrunedRelation(string tableId, string recordId, string fieldId, CellData beforeCell) {
+    public BitablePrunedRelation(string tableId, string recordId, string fieldId, CellData? beforeCell) {
         this.tableId = tableId == null ? "" : tableId;
         this.recordId = recordId == null ? "" : recordId;
         this.fieldId = fieldId == null ? "" : fieldId;
@@ -112,22 +111,23 @@ internal class BitableUndoEntry {
     public int mode;               // 0=TableSnapshot, 1=CellDelta, 2=AddRecordDelta, 3=DeleteRecordDelta, 4=BatchCellDelta
     public string label;
     public string tableId;
-    public BitableTable snapshot;
-    public List<BitableTable> tableSnapshots;
+    public BitableTable? snapshot;
+    public List<BitableTable>? tableSnapshots;
     public string recordId;
     public string fieldId;
-    public CellData beforeCell;
-    public CellData afterCell;
+    public CellData? beforeCell;
+    public CellData? afterCell;
     public int recordIndex;
-    public BitableRecord recordSnap;
-    public List<BitableCellChange> batchChanges;
-    public List<BitablePrunedRelation> prunedRelations;
+    public BitableRecord? recordSnap;
+    public List<BitableCellChange>? batchChanges;
+    public List<BitablePrunedRelation>? prunedRelations;
 
-    public BitableUndoEntry(string label, string tableId, BitableTable snap) {
+    public BitableUndoEntry(string label, string tableId, BitableTable? snap) {
         this.mode = 0;
         this.label = label == null ? "编辑" : label;
         this.tableId = tableId == null ? "" : tableId;
         this.snapshot = snap;
+        this.tableSnapshots = null;
         this.recordId = "";
         this.fieldId = "";
         this.beforeCell = null;
@@ -138,7 +138,7 @@ internal class BitableUndoEntry {
         this.prunedRelations = null;
     }
 
-    public static BitableUndoEntry CellDelta(string label, string tableId, string recordId, string fieldId, CellData beforeCell, CellData afterCell) {
+    public static BitableUndoEntry CellDelta(string label, string tableId, string recordId, string fieldId, CellData? beforeCell, CellData? afterCell) {
         BitableUndoEntry e = new BitableUndoEntry(label, tableId, null);
         e.mode = 1;
         e.recordId = recordId == null ? "" : recordId;
@@ -148,7 +148,7 @@ internal class BitableUndoEntry {
         return e;
     }
 
-    public static BitableUndoEntry AddRecordDelta(string label, string tableId, BitableRecord added, int index) {
+    public static BitableUndoEntry AddRecordDelta(string label, string tableId, BitableRecord? added, int index) {
         BitableUndoEntry e = new BitableUndoEntry(label, tableId, null);
         e.mode = 2;
         e.recordId = added == null ? "" : added.id;
@@ -157,7 +157,7 @@ internal class BitableUndoEntry {
         return e;
     }
 
-    public static BitableUndoEntry DeleteRecordDelta(string label, string tableId, BitableRecord deleted, int index) {
+    public static BitableUndoEntry DeleteRecordDelta(string label, string tableId, BitableRecord? deleted, int index) {
         BitableUndoEntry e = new BitableUndoEntry(label, tableId, null);
         e.mode = 3;
         e.recordId = deleted == null ? "" : deleted.id;
