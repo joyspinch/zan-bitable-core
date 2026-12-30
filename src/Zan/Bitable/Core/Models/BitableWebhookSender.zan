@@ -1,0 +1,5 @@
+
+namespace Zan.Bitable.Core;
+
+// Webhook 派发钩子（默认使用内置 HttpClient 真实 HTTP POST；单测可注入自定义派发器实现离线验证）。
+public delegate bool BitableWebhookSender(string method, string url, string body, string headers, string[] statusOut);

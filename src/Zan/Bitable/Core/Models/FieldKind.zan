@@ -1,7 +1,3 @@
-using System;
-using System.Text;
-using Zan.Office.Core;
-using Zan.Xlsx;
 namespace Zan.Bitable.Core;
 
 // 多维表格字段类型。

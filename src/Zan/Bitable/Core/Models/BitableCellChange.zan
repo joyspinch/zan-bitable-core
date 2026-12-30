@@ -1,4 +1,3 @@
-using System;
 namespace Zan.Bitable.Core;
 
 // 单个单元格差量变更记录（供批量 Delta Undo 复用，无环）。

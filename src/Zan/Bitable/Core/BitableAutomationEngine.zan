@@ -8,10 +8,6 @@ using Zan.Net.Http.Client;
 namespace Zan.Bitable.Core;
 
 
-// Webhook 派发钩子（默认使用内置 HttpClient 真实 HTTP POST；单测可注入自定义派发器实现离线验证）。
-public delegate bool BitableWebhookSender(string method, string url, string body, string headers, string[] statusOut);
-
-
 // 无头多维表格自动化执行引擎（静态无状态，带最大递归深度保护，防规则死循环）。
 public static class BitableAutomationEngine {
     public const int MaxRecursionDepth = 4;

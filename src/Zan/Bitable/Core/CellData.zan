@@ -1,6 +1,4 @@
 using System;
-using System.Text;
-using Zan.Office.Core;
 using Zan.Xlsx;
 namespace Zan.Bitable.Core;
 

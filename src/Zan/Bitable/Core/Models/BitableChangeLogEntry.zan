@@ -1,9 +1,5 @@
 using System;
-using System.Collections.Generic;
 using Zan.Json;
-using Zan.Net.External;
-using Zan.Net.Http;
-using Zan.Net.Http.Client;
 namespace Zan.Bitable.Core;
 
 // 字段变更审计日志（记录字段名、旧值 -> 新值、操作人与时间戳）。

@@ -1,4 +1,3 @@
-using System;
 namespace Zan.Bitable.Core;
 
 // 视图形态。

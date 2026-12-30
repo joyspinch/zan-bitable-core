@@ -1,9 +1,3 @@
-using System;
-using System.Collections.Generic;
-using Zan.Json;
-using Zan.Net.External;
-using Zan.Net.Http;
-using Zan.Net.Http.Client;
 namespace Zan.Bitable.Core;
 
 // 自动化动作类型。
