@@ -448,7 +448,7 @@ public static class BitableXlsxBridge {
                     if (nb == 58 || nb == 92 || nb == 47 || nb == 63 || nb == 42 || nb == 91 || nb == 93) { break; }
                     i = i + 1;
                 }
-                sb.Append(raw.Substring(st, i - st + 1));
+                sb.Append(new StringView((nint)raw + (nint)st, i - st + 1));
             }
         }
         string s = sb.ToString().Trim();
@@ -784,7 +784,7 @@ public static class BitableXlsxBridge {
             int b = text[i] & 255;
             if (inQuotes) {
                 if (b == 34) {
-                    if (i > segStart) { curField.Append(text.Substring(segStart, i - segStart)); }
+                    if (i > segStart) { curField.Append(new StringView((nint)text + (nint)segStart, i - segStart)); }
                     if (i + 1 < n && (text[i + 1] & 255) == 34) {
                         curField.Append("\"");
                         i = i + 1;
@@ -797,7 +797,7 @@ public static class BitableXlsxBridge {
                 inQuotes = true;
                 segStart = i + 1;
             } else if (b == 44 || b == 13 || b == 10) {
-                if (i > segStart) { curField.Append(text.Substring(segStart, i - segStart)); }
+                if (i > segStart) { curField.Append(new StringView((nint)text + (nint)segStart, i - segStart)); }
                 curRow.Add(curField.ToString());
                 curField.Clear();
                 if (b != 44) {
@@ -810,7 +810,7 @@ public static class BitableXlsxBridge {
                 segStart = i + 1;
             }
         }
-        if (n > segStart) { curField.Append(text.Substring(segStart, n - segStart)); }
+        if (n > segStart) { curField.Append(new StringView((nint)text + (nint)segStart, n - segStart)); }
         if (curField.Length > 0 || curRow.Count > 0) {
             curRow.Add(curField.ToString());
             rows.Add(curRow);

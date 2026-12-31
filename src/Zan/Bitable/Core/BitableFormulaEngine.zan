@@ -628,12 +628,12 @@ internal class BitableFormulaParser {
                 if (hit < 0) {
                     int tailLen = s.Length - cur;
                     if (totalBytes + tailLen > 65536) { return BfVal.Err("#VALUE!"); }
-                    if (tailLen > 0) { sb.Append(s.Substring(cur)); }
+                    if (tailLen > 0) { sb.Append(new StringView((nint)s + (nint)cur, tailLen)); }
                     break;
                 }
                 int segLen = hit - cur;
                 if (totalBytes + segLen + newStr.Length > 65536) { return BfVal.Err("#VALUE!"); }
-                if (segLen > 0) { sb.Append(s.Substring(cur, segLen)); }
+                if (segLen > 0) { sb.Append(new StringView((nint)s + (nint)cur, segLen)); }
                 if (newStr.Length > 0) { sb.Append(newStr); }
                 totalBytes = totalBytes + segLen + newStr.Length;
                 cur = hit + oldStr.Length;
@@ -764,7 +764,7 @@ public static class BitableFormulaEngine {
                 int j = start;
                 while (j < expr.Length && (expr[j] & 255) != 93) { j = j + 1; }
                 if (j < expr.Length && expr.Substring(start, j - start).Trim() == oldName) {
-                    if (i > segStart) { sb.Append(expr.Substring(segStart, i - segStart)); }
+                    if (i > segStart) { sb.Append(new StringView((nint)expr + (nint)segStart, i - segStart)); }
                     sb.Append("[");
                     sb.Append(newName);
                     sb.Append("]");
@@ -777,7 +777,7 @@ public static class BitableFormulaEngine {
             i = i + 1;
         }
         if (!changed) { return expr; }
-        if (expr.Length > segStart) { sb.Append(expr.Substring(segStart, expr.Length - segStart)); }
+        if (expr.Length > segStart) { sb.Append(new StringView((nint)expr + (nint)segStart, expr.Length - segStart)); }
         return sb.ToString();
     }
     public static List<string> ExtractFieldRefs(string expr) {

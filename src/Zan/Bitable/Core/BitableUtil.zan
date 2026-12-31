@@ -153,13 +153,13 @@ public static class BitableUtil {
         if (neg) { sb.Append("-"); }
         int firstGroup = intLen % 3;
         if (firstGroup == 0) { firstGroup = 3; }
-        sb.Append(raw.Substring(intStart, firstGroup));
+        sb.Append(new StringView((nint)raw + (nint)intStart, firstGroup));
         for (int i = intStart + firstGroup; i < intEnd; i = i + 3) {
             sb.Append(",");
-            sb.Append(raw.Substring(i, 3));
+            sb.Append(new StringView((nint)raw + (nint)i, 3));
         }
         if (dot >= 0) {
-            sb.Append(raw.Substring(dot, raw.Length - dot));
+            sb.Append(new StringView((nint)raw + (nint)dot, raw.Length - dot));
         }
         return sb.ToString();
     }
