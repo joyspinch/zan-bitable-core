@@ -326,7 +326,7 @@ public static class BitableCodec {
     private static int ParsePrefixedSeq(string id, string prefix) {
         if (id == null || prefix == null || !id.StartsWith(prefix)) { return 0; }
         int v = 0;
-        if (int.TryParse(id.Substring(prefix.Length), out v) && v > 0) { return v; }
+        if (int.TryParse(id.Substring(prefix.Length), out v) && v > 0 && v < 2147483647) { return v; }
         return 0;
     }
 
@@ -376,7 +376,7 @@ public static class BitableCodec {
                     FieldDef f = t.fields[fi];
                     if (f.kind == FieldKind.AutoNumber) {
                         CellData? cd = rec.GetCell(f.id);
-                        if (cd != null && cd.hasValue && (int)cd.number > maxAutoNum) {
+                        if (cd != null && cd.hasValue && cd.number >= 0.0 && cd.number < 2147483647.0 && (int)cd.number > maxAutoNum) {
                             maxAutoNum = (int)cd.number;
                         }
                     }

@@ -843,28 +843,32 @@ public static class BitableFormulaEngine {
         return sb.ToString();
     }
 
-    private static long HashStrFnv(long h, string s) {
+    private static ulong HashStrFnv(ulong h, string s) {
         if (s == null) { return h; }
-        for (int i = 0; i < s.Length; i = i + 1) {
-            h = (h ^ (long)(s[i] & 255)) * 1099511628211L;
+        unchecked {
+            for (int i = 0; i < s.Length; i = i + 1) {
+                h = (h ^ (ulong)(s[i] & 255)) * 1099511628211UL;
+            }
         }
         return h;
     }
 
     // 零堆分配公式拓扑指纹：避免每次单行 RecalcRecord 拼接 StringBuilder 字符串。
     private static long ComputeFormulaSigHash(BitableTable tbl) {
-        long h = -3750763034362895579L;
-        for (int i = 0; i < tbl.fields.Count; i = i + 1) {
-            FieldDef f = tbl.fields[i];
-            h = BitableFormulaEngine.HashStrFnv(h, f.id);
-            h = (h ^ (long)((int)f.kind)) * 1099511628211L;
-            h = BitableFormulaEngine.HashStrFnv(h, f.name);
-            if (f.kind == FieldKind.Formula) {
-                h = BitableFormulaEngine.HashStrFnv(h, f.formula);
+        ulong h = 14695981039346656037UL;
+        unchecked {
+            for (int i = 0; i < tbl.fields.Count; i = i + 1) {
+                FieldDef f = tbl.fields[i];
+                h = BitableFormulaEngine.HashStrFnv(h, f.id);
+                h = (h ^ (ulong)(uint)((int)f.kind)) * 1099511628211UL;
+                h = BitableFormulaEngine.HashStrFnv(h, f.name);
+                if (f.kind == FieldKind.Formula) {
+                    h = BitableFormulaEngine.HashStrFnv(h, f.formula);
+                }
+                h = (h ^ 59UL) * 1099511628211UL;
             }
-            h = (h ^ 59L) * 1099511628211L;
+            return (long)h;
         }
-        return h;
     }
 
     private static void EnsureFormulaTopo(BitableTable tbl) {
