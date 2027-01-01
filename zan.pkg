@@ -5,7 +5,7 @@ description = "Headless multidimensional table (Bitable) engine for Zan: typed s
 author = "Zan Team"
 license = "LicenseRef-Zan-MIT-Custom"
 catalog = "Zan.Bitable.Core"
-capabilities = ["File", "Net"]
+capabilities = ["File", "Net", "Native"]
 
 [dependencies]
 Zan.Json = { version = "^1.0.0", source = "github:joyspinch/zan-json#main" }
